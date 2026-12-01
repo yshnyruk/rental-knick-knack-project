@@ -2,6 +2,8 @@
 > **Status:** Draft
 > **Completeness:** Complete
 
+A → [03-actors-and-users.md](03-actors-and-users.md), BR → [06-business-rules.md](06-business-rules.md), FR and MT → [08-functional-requirements.md](08-functional-requirements.md).
+
 ## UC-01: Find a costume free on a chosen day
 - **Primary actor:** Customer (A-02)
 - **Main flow:**
@@ -21,7 +23,7 @@
   3. The costumes can't be booked by others that day.
   4. Gets MT-01 by Viber or SMS, with an email copy and a link.
   5. The owner gets MT-04.
-- **Alternative flows:** Unpaid after 20 minutes: cancelled, costumes freed.
+- **Alternative flows:** Unpaid after 20 minutes: canceled, costumes freed.
 - **Related:** FR-07, FR-08, FR-11, FR-18, FR-19, FR-21, FR-26–FR-28, FR-33, FR-51
 - **Source:** Owner; PM suggestion, accepted by owner
 
@@ -36,9 +38,9 @@
   6. Gets MT-03, with an email copy and a link.
   7. The owner gets MT-04.
 - **Alternative flows:**
-  - Unpaid online (or prepayment unpaid) after 20 minutes: cancelled.
-  - Pickup not collected within 3 days of ordering: cancelled, items back on sale, refund if prepaid.
-- **Related:** FR-04–FR-06, FR-09–FR-11, FR-16, FR-18, FR-21, FR-23, FR-32, FR-33, FR-36, FR-37, FR-60
+  - Unpaid online (or prepayment unpaid) after 20 minutes: canceled.
+  - Pickup not collected within 3 days of ordering: canceled, items back on sale, refund if paid online.
+- **Related:** FR-04–FR-06, FR-09–FR-11, FR-13, FR-16, FR-18, FR-21, FR-23, FR-27, FR-32, FR-33, FR-36, FR-37, FR-60
 - **Source:** Owner; PM suggestion, accepted by owner
 
 ## UC-04: Take a costume out of rental
@@ -48,7 +50,7 @@
   1. Marks the costume as no longer available; it disappears from rental.
   2. For each booking of it: swap for another costume (with the customer's agreement), or cancel and return its booking fee.
   3. The shop sends MT-02.
-- **Related:** FR-14, FR-15, FR-20, BR-22
+- **Related:** FR-14, FR-15, FR-20, FR-21, BR-22
 - **Source:** Owner
 
 ## UC-05: See new bookings and orders
@@ -66,12 +68,12 @@
   1. Opens the booking or order (guest link, or account).
   2. Cancels the whole thing, or single costumes or items, or swaps a costume for one free the same day.
   3. Money and stock:
-     - Costume: booking fee returned if cancelled before midnight, when the booked day starts.
-     - Card-paid knick-knacks: refunded in full; a whole post order also gets the delivery charge back (recalculated for single items).
+     - Costume: booking fee returned if canceled before midnight, when the booked day starts.
+     - Online-paid knick-knacks: refunded in full; a whole post order also gets the delivery charge back (recalculated for single items).
      - Cash on delivery, whole order: prepayment returned.
      - Stock counts go back up.
   4. The shop sends MT-05.
-- **Related:** FR-24–FR-26, FR-31, FR-54, FR-59, BR-20, BR-32–BR-34, BR-43, BR-44, BR-53
+- **Related:** FR-24–FR-26, FR-31, FR-54, FR-59, FR-60, BR-20, BR-32–BR-34, BR-44, BR-53
 - **Source:** Owner; PM suggestion, accepted by owner
 
 ## UC-07: Return knick-knacks
@@ -102,7 +104,7 @@
   2. The owner enters the booking on the website, where the same availability rules apply.
   3. The owner marks the fee as paid, or the shop sends a payment link (20-minute hold).
   4. MT-01 goes out either way.
-- **Related:** FR-41, FR-55, BR-01, BR-52
+- **Related:** FR-08, FR-41, FR-55, BR-01, BR-52
 - **Source:** Owner; PM suggestion, accepted by owner
 
 ## UC-10: Handle pickup and return
@@ -122,7 +124,7 @@
     1. Sends the parcel and marks it sent.
     2. The order becomes received when tracking shows the customer collected it.
     3. If the parcel comes back uncollected, marks it returned (keeping the prepayment for cash on delivery).
-- **Related:** FR-43, FR-56, BR-33, BR-36, BR-47, BR-53
+- **Related:** FR-43, FR-56, FR-60, BR-33, BR-36, BR-47, BR-53
 - **Source:** Owner; PM suggestion, accepted by owner
 
 ## UC-12: Manage costumes and knick-knacks

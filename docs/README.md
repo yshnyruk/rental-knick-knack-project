@@ -22,7 +22,7 @@ A mobile-first website for a one-person business that rents out children's costu
 ## How to read these docs
 1. 01–03: the big picture.
 2. 05–08: how the shop works and what it must do.
-3. 14: concrete scenarios.
+3. 09–10 and glossary: constraints, data, and terms.
 
 - Every item has an ID and a source tag.
 
@@ -32,7 +32,7 @@ A mobile-first website for a one-person business that rents out children's costu
 | [01-business-overview.md](01-business-overview.md) | The business, today's way of working, the problem, the vision | Partial |
 | [02-goals-and-success-criteria.md](02-goals-and-success-criteria.md) | Goals and how the owner will recognize success | Complete |
 | [03-actors-and-users.md](03-actors-and-users.md) | People and services that deal with the shop | Complete |
-| [05-business-processes.md](05-business-processes.md) | Today's processes and the desired ones | Complete |
+| [05-business-processes.md](05-business-processes.md) | How the shop must work | Complete |
 | [06-business-rules.md](06-business-rules.md) | Rules the shop follows, including money and timing | Partial |
 | [07-use-cases.md](07-use-cases.md) | Interactions between people and the website | Complete |
 | [08-functional-requirements.md](08-functional-requirements.md) | What the website must do, including message texts | Complete |

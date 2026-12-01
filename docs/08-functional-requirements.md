@@ -1,8 +1,10 @@
 # Functional Requirements
 > **Status:** Draft
-> **Completeness:** Complete, except [OQ-35](open-questions.md)
+> **Completeness:** Complete, except FR-60 (TBD)
 
 Priority: the owner has not prioritized requirements.
+
+UC → [07-use-cases.md](07-use-cases.md).
 
 | ID | Requirement | Related UC | Source |
 |----|-------------|------------|--------|
@@ -10,7 +12,7 @@ Priority: the owner has not prioritized requirements.
 | FR-02 | Customers pick a date in the filter or in the costume-page calendar, which shows only that costume's free days; the filter date carries over to the costume page. | UC-01 | Owner; PM suggestion, accepted by owner |
 | FR-03 | Customers can filter costumes by category, age and the child's height. | UC-01 | Owner |
 | FR-04 | Customers can search for costumes and knick-knacks. | UC-01, UC-03 | Owner (confirmed) |
-| FR-05 | Item lists show which items are available, not available or sold. | UC-01, UC-03 | Owner |
+| FR-05 | Item lists show which costumes are free on the chosen day and which knick-knacks are sold out. | UC-01, UC-03 | Owner |
 | FR-06 | Customers can filter knick-knacks by category. | UC-03 | Owner |
 | FR-07 | Customers can book one or more costumes for a chosen day. | UC-02 | Owner |
 | FR-08 | No double booking of a costume on a date; booking for the day it comes back is allowed. | UC-02, UC-09 | Owner |
@@ -21,7 +23,7 @@ Priority: the owner has not prioritized requirements.
 | FR-13 | Items can be in several categories from separate sets. | UC-01, UC-03 | Owner (confirmed) |
 | FR-14 | The owner can take a costume out of rental; customers no longer see or book it. | UC-04 | Owner (confirmed) |
 | FR-15 | For each affected booking, the owner swaps (with agreement) or cancels and returns that costume's booking fee. | UC-04 | Owner (confirmed) |
-| FR-16 | Knick-knack counts go down when ordered and back up when cancelled. | UC-03 | Owner (confirmed) |
+| FR-16 | Knick-knack counts go down when ordered and back up when canceled. | UC-03 | Owner (confirmed) |
 | FR-17 | The owner sees who booked or ordered what. | UC-05 | Owner |
 | FR-18 | The owner gets MT-04 on Viber, with an email copy, for each new booking or order. | UC-05 | Owner; PM suggestion, accepted by owner |
 | FR-19 | The shop sends MT-01 right after costumes are booked. | UC-02 | Owner (confirmed); PM suggestion, accepted by owner |
@@ -36,13 +38,13 @@ Priority: the owner has not prioritized requirements.
 | FR-28 | The booking fee is per costume and paid online at booking. | UC-02 | Owner |
 | FR-29 | The website shows the full costume price and deposit for information. | UC-01 | Owner (confirmed) |
 | FR-30 | The owner can change the costume price, booking fee and deposit; changes apply to new bookings only. | UC-08 | Owner (confirmed) |
-| FR-31 | A costume cancelled before the booked day starts (midnight) gets its booking fee back, otherwise not; cancelled card-paid knick-knacks are refunded in full. | UC-06 | Owner; PM suggestion, accepted by owner |
-| FR-32 | Knick-knacks are paid by card, Apple Pay or Google Pay online, or in cash on collection at home or the post office (cash at the post office with the prepayment in FR-60). | UC-03 | Owner |
-| FR-33 | Items are held for 20 minutes during online payment; unpaid bookings or orders are then cancelled. | UC-02, UC-03 | Owner |
-| FR-34 | A late payment after cancellation is fully refunded and the owner is notified. | — | Owner (confirmed) |
-| FR-35 | A failed refund is retried up to three more times, an hour apart, then flagged for the owner. | — | PM suggestion, accepted by owner |
+| FR-31 | A costume canceled before the booked day starts (midnight) gets its booking fee back, otherwise not; canceled online-paid knick-knacks are refunded in full. | UC-06 | Owner; PM suggestion, accepted by owner |
+| FR-32 | Knick-knacks are paid by card, Apple Pay or Google Pay online, or in cash on collection at the owner's home or the post office (cash at the post office with the prepayment in FR-60). | UC-03 | Owner |
+| FR-33 | Items are held for 20 minutes during online payment; unpaid bookings or orders are then canceled. | UC-02, UC-03 | Owner |
+| FR-34 | A late payment after cancellation is fully refunded; the owner gets MT-07. | — | Owner (confirmed) |
+| FR-35 | A failed refund is retried up to three more times, an hour apart, then flagged; the owner gets MT-08. | — | PM suggestion, accepted by owner |
 | FR-36 | The delivery charge is calculated automatically from the post service's rates, using weights the owner enters. | UC-03, UC-12 | Owner |
-| FR-37 | Pickup orders not collected within 3 days of ordering are cancelled, items go back on sale, and prepaid orders are refunded. | UC-03 | Owner; PM suggestion, accepted by owner |
+| FR-37 | Pickup orders not collected within 3 days of ordering are canceled, items go back on sale, and online-paid orders are refunded. | UC-03 | Owner; PM suggestion, accepted by owner |
 | FR-38 | The owner marks each knick-knack returnable or not. | UC-07, UC-12 | Owner |
 | FR-39 | Customers can request a return within 14 days of receiving the order; the owner approves or rejects; the item price is returned when the items arrive. | UC-07 | Owner (confirmed) |
 | FR-40 | On a no-show, the costume becomes available to others; the booking fee isn't returned. | — | Owner |
@@ -54,23 +56,23 @@ Priority: the owner has not prioritized requirements.
 | FR-46 | The owner can hide a knick-knack without deleting it and show it again. | UC-12 | Owner (confirmed) |
 | FR-47 | The owner can hide a costume so customers don't see it and can't book it, then show it again; its existing bookings stay as they are. | UC-12 | Owner |
 | FR-48 | The owner can add a damage note to a costume. | UC-12 | Owner (confirmed) |
-| FR-49 | The shop keeps a history of every change and its reason. | — | Owner (confirmed) |
+| FR-49 | The shop records every change to bookings, orders and return requests: what, who, when and why. | — | Owner (confirmed) |
 | FR-50 | The owner can cancel and refund an order when a stock count turns out wrong. | UC-12 | Owner (confirmed) |
 | FR-51 | Bookings are accepted from the same day up to two months ahead. | UC-02 | Owner |
 | FR-52 | Bookings not picked up become no-shows automatically at the end of the booked day. | — | PM suggestion, accepted by owner |
-| FR-54 | The delivery charge is returned when a whole post order is cancelled before sending, and recalculated when single items are cancelled. | UC-06 | Owner; PM suggestion, accepted by owner |
+| FR-54 | The delivery charge is returned when a whole post order is canceled before sending, and recalculated when single items are canceled. | UC-06 | Owner; PM suggestion, accepted by owner |
 | FR-55 | For bookings the owner enters, the owner marks the fee as paid or has the shop send a payment link. | UC-09 | Owner; PM suggestion, accepted by owner |
-| FR-56 | The owner can mark an uncollected parcel as returned; items go back on sale; card-paid items are refunded, and for cash on delivery the prepayment is kept. | UC-11 | PM suggestion, accepted by owner; Owner |
+| FR-56 | The owner can mark an uncollected parcel as returned; items go back on sale; online-paid items are refunded, and for cash on delivery the prepayment is kept. | UC-11 | PM suggestion, accepted by owner; Owner |
 | FR-57 | The owner can record money returned personally for cash-paid returns. | UC-07 | PM suggestion, accepted by owner |
 | FR-58 | A knick-knack can't be saved without a weight. | UC-12 | Owner |
 | FR-59 | The shop sends MT-05 on every cancellation and MT-06 on every return decision. | UC-06, UC-07 | PM suggestion, accepted by owner |
-| FR-60 | For cash on delivery by post, the customer pays an online prepayment covering delivery both ways when ordering; it counts toward the total and the rest is paid in cash at the post office. A whole order cancelled before sending gets the prepayment back. Partial cancellations and a prepayment larger than the total: TBD ([OQ-35](open-questions.md)). | UC-03, UC-06, UC-11 | Owner; PM suggestion, accepted by owner |
+| FR-60 | For cash on delivery by post, the customer pays an online prepayment covering delivery both ways when ordering; it counts toward the total and the rest is paid in cash at the post office. A whole order canceled before sending gets the prepayment back. Partial cancellations and a prepayment larger than the total: TBD. | UC-03, UC-06, UC-11 | Owner; PM suggestion, accepted by owner |
 
 ## Message texts
-[Source: PM suggestion, accepted by owner] Customer messages are in Ukrainian; {…} parts are filled in automatically. Each goes by Viber or SMS, with an email copy if an email address was given.
+[Source: PM suggestion, accepted by owner] Customer messages are in Ukrainian; {…} parts are filled in automatically; delivery per FR-21.
 
 **MT-01: Costume booking confirmation (FR-19)**
-Вітаємо, {ім'я}! Бронювання підтверджено: {костюми} на {дата}. Забрати можна після 15:00 за адресою {адреса}, повернути — наступного дня до 11:00. При отриманні: решта вартості {сума} грн і застава {застава} грн. Переглянути чи змінити бронювання: {посилання}
+Вітаємо, {ім'я}! Бронювання підтверджено: {костюми} на {дата}. Забрати можна після {час отримання} за адресою {адреса}, повернути — наступного дня до {час повернення}. При отриманні: решта вартості {сума} грн і застава {застава} грн. Переглянути чи змінити бронювання: {посилання}
 
 **MT-02: Problem with a booked costume (FR-20)**
 Вітаємо, {ім'я}! На жаль, костюм «{костюм}» на {дата} недоступний. Оберіть інший вільний костюм на цей день за посиланням або напишіть нам: {посилання}. Якщо заміна не підійде, ми повернемо плату за бронювання цього костюма.
@@ -88,10 +90,18 @@ Priority: the owner has not prioritized requirements.
 **MT-06: Return request decision (FR-59)**
 Вітаємо, {ім'я}! Запит на повернення за замовленням №{номер} {схвалено: надішліть товари поштою за свій рахунок або принесіть за адресою {адреса}; гроші повернемо, щойно вони надійдуть. | відхилено: {причина}.}
 
+**MT-07: Late payment refunded (FR-34)**
+Оплата {сума} грн від {ім'я}, {телефон} надійшла після скасування ({що скасовано}) і повернута автоматично.
+
+**MT-08: Refund failed (FR-35)**
+Не вдалося повернути {сума} грн для {ім'я}, {телефон} ({за що}) після 4 спроб. Поверніть кошти вручну.
+
 ### English meaning (for reference)
-- **MT-01:** Hi {name}! Your booking is confirmed: {costumes} for {date}. Pick up after 3 p.m. at {address}, return by 11 a.m. the next day. At pickup: the rest of the price, {amount} UAH, and a deposit of {deposit} UAH. View or change your booking: {link}
+- **MT-01:** Hi {name}! Your booking is confirmed: {costumes} for {date}. Pick up after {pickup time} at {address}, return by {return time} the next day. At pickup: the rest of the price, {amount} UAH, and a deposit of {deposit} UAH. View or change your booking: {link}
 - **MT-02:** Hi {name}! Unfortunately, "{costume}" isn't available for {date}. Choose another free costume for that day using the link, or message us: {link}. If a swap doesn't suit you, we'll return this costume's booking fee.
 - **MT-03:** Hi {name}! Order No. {number} received: {items}, total {amount} UAH ({payment method}). {Pickup: collect within 3 days at {address}. | Delivery: {post service}, {branch}; the post service will send the tracking number.} View or change your order: {link}
 - **MT-04:** New booking: {costumes} for {date} — {name}, {phone} / New order No. {number}: {items}, {pickup/post} — {name}, {phone}
 - **MT-05:** Hi {name}! Cancellation confirmed: {what}. {We'll return {amount} UAH to your card. | No refund applies.} View: {link}
 - **MT-06:** Hi {name}! Your return request for order No. {number} {is approved: post the items at your own cost or bring them to {address}; we'll return the money once they arrive. | is rejected: {reason}.}
+- **MT-07:** A payment of {amount} UAH from {name}, {phone} arrived after cancellation ({what}) and was refunded automatically.
+- **MT-08:** Refund of {amount} UAH to {name}, {phone} ({what for}) failed after 4 attempts. Return the money personally.
