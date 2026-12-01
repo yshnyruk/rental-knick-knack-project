@@ -1,0 +1,219 @@
+{
+  "artboards": [
+    {
+      "file": "O01-SignIn.dc.html",
+      "x": 0,
+      "y": 300,
+      "w": 390,
+      "h": 844,
+      "title": "O-01 Вхід",
+      "is_interactive": true
+    },
+    {
+      "file": "Main.dc.html",
+      "x": 470,
+      "y": 300,
+      "w": 390,
+      "h": 1000,
+      "title": "O-02 Сьогодні",
+      "is_interactive": true
+    },
+    {
+      "file": "O02-States.dc.html",
+      "x": 940,
+      "y": 300,
+      "w": 390,
+      "h": 1000,
+      "title": "O-02 · нічого на сьогодні, сповіщення",
+      "is_interactive": true
+    },
+    {
+      "file": "O03-Bookings.dc.html",
+      "x": 1410,
+      "y": 300,
+      "w": 390,
+      "h": 1020,
+      "title": "O-03 Бронювання",
+      "is_interactive": true
+    },
+    {
+      "file": "O04-Calendar.dc.html",
+      "x": 1880,
+      "y": 300,
+      "w": 390,
+      "h": 1180,
+      "title": "O-04 Зайнятість костюмів",
+      "is_interactive": true
+    },
+    {
+      "file": "O05-Booking.dc.html",
+      "x": 2350,
+      "y": 300,
+      "w": 390,
+      "h": 1450,
+      "title": "O-05 Бронювання (власниця)",
+      "is_interactive": true
+    },
+    {
+      "file": "O06-NewBooking.dc.html",
+      "x": 2820,
+      "y": 300,
+      "w": 2270,
+      "h": 844,
+      "title": "O-06 Нове бронювання з телефону",
+      "is_interactive": true
+    },
+    {
+      "file": "O07-Orders.dc.html",
+      "x": 0,
+      "y": 2120,
+      "w": 390,
+      "h": 900,
+      "title": "O-07 Замовлення",
+      "is_interactive": true
+    },
+    {
+      "file": "O08-Order.dc.html",
+      "x": 470,
+      "y": 2120,
+      "w": 390,
+      "h": 1420,
+      "title": "O-08 Замовлення (пошта)",
+      "is_interactive": true
+    },
+    {
+      "file": "O08-States.dc.html",
+      "x": 940,
+      "y": 2120,
+      "w": 1330,
+      "h": 720,
+      "title": "O-08 · самовивіз, посилка повернулась, скасування",
+      "is_interactive": true
+    },
+    {
+      "file": "O09-Returns.dc.html",
+      "x": 2350,
+      "y": 2120,
+      "w": 1330,
+      "h": 844,
+      "title": "O-09 Запити на повернення",
+      "is_interactive": true
+    },
+    {
+      "file": "O10-Payments.dc.html",
+      "x": 3760,
+      "y": 2120,
+      "w": 390,
+      "h": 1000,
+      "title": "O-10 Оплати і повернення коштів",
+      "is_interactive": true
+    },
+    {
+      "file": "O11-Costumes.dc.html",
+      "x": 0,
+      "y": 3910,
+      "w": 390,
+      "h": 1100,
+      "title": "O-11 Костюми (каталог)",
+      "is_interactive": true
+    },
+    {
+      "file": "O12-Editor.dc.html",
+      "x": 470,
+      "y": 3910,
+      "w": 390,
+      "h": 1760,
+      "title": "O-12 Редактор костюма",
+      "is_interactive": true
+    },
+    {
+      "file": "O13-TakeOut.dc.html",
+      "x": 940,
+      "y": 3910,
+      "w": 390,
+      "h": 1000,
+      "title": "O-13 Зняти з оренди",
+      "is_interactive": true
+    },
+    {
+      "file": "O14-Items.dc.html",
+      "x": 1410,
+      "y": 3910,
+      "w": 860,
+      "h": 1420,
+      "title": "O-14 Вироби і редактор",
+      "is_interactive": true
+    },
+    {
+      "file": "O15-Categories.dc.html",
+      "x": 2350,
+      "y": 3910,
+      "w": 390,
+      "h": 844,
+      "title": "O-15 Категорії",
+      "is_interactive": true
+    },
+    {
+      "file": "O16-Settings.dc.html",
+      "x": 2820,
+      "y": 3910,
+      "w": 390,
+      "h": 1260,
+      "title": "O-16 Налаштування магазину",
+      "is_interactive": true
+    },
+    {
+      "file": "MT-Messages.dc.html",
+      "x": 0,
+      "y": 6040,
+      "w": 1330,
+      "h": 1480,
+      "title": "M Повідомлення MT-01–MT-08"
+    },
+    {
+      "file": "Flows.dc.html",
+      "x": 1410,
+      "y": 6040,
+      "w": 2240,
+      "h": 1488,
+      "title": "Схема переходів"
+    }
+  ],
+  "annotations": [
+    {
+      "id": "row1",
+      "x": 0,
+      "y": 0,
+      "maxW": 5090,
+      "text": "Щодня — сьогодні та бронювання",
+      "kind": "title1"
+    },
+    {
+      "id": "row2",
+      "x": 0,
+      "y": 1820,
+      "maxW": 4150,
+      "text": "Замовлення, повернення, гроші",
+      "kind": "title1"
+    },
+    {
+      "id": "row3",
+      "x": 0,
+      "y": 3610,
+      "maxW": 3210,
+      "text": "Каталог і налаштування",
+      "kind": "title1"
+    },
+    {
+      "id": "row4",
+      "x": 0,
+      "y": 5740,
+      "maxW": 3650,
+      "text": "Повідомлення і схема переходів",
+      "kind": "title1"
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  }
+}

@@ -1,0 +1,68 @@
+<!doctype html>
+<meta charset="utf-8"><style data-dc-design-system-vars>@layer{:root{--burgundy:#8a1538;--burgundy-ink:#5e0f27;--rose:#a8687a;--rose-ink:#8e5263;--cream:#fbf4ef;--blush:#f6e6e1;--card:#fffbf8;--hairline:#f0d9d6;--green:#1f8a5b;--green-ink:#176b47;--green-tint:#1f8a5b1f;--amber:#b8650f;--amber-ink:#8f4c08;--amber-tint:#b8650f1f;--error:#c0392b;--error-tint:#c0392b14;--burgundy-tint:#8a15381a;--on-burgundy:#fffbf8;--glass-fill:#fffbf89e;--glass-fill-strong:#fffbf8db;--glass-edge:#ffffffb8;--scrim:#5e0f2752;--photo-a:#8a1538;--photo-b:#5e0f27;--bokeh:#ffe7c4d9;--shadow-card:0 1px 2px rgba(94, 15, 39, 0.04), 0 8px 24px rgba(138, 21, 56, 0.07);--shadow-glass:inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 10px 32px rgba(94, 15, 39, 0.12);--shadow-float:0 -1px 0 rgba(255, 255, 255, 0.8), 0 -12px 40px rgba(94, 15, 39, 0.16);--shadow-button:0 6px 18px rgba(138, 21, 56, 0.28);--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--space-8:32px;--space-10:40px;--radius-sm:12px;--radius-md:20px;--radius-card:28px;--radius-sheet:32px;--radius-pill:999px;--blur-glass:24px;--opacity-dimmed:0.5;--frame-width:390px;--frame-height:844px;--tap-min:44px;--tap-owner:56px;--button-height:52px;--bento-row:228px;--font-display:"Playfair Display", Georgia, "Times New Roman", serif;--font-sans:Manrope, "Segoe UI", system-ui, sans-serif;--text-hero:600 34px/38px var(--font-display);--text-hero-italic:italic 400 30px/34px var(--font-display);--text-title-1:600 26px/30px var(--font-display);--text-title-2:600 20px/26px var(--font-display);--text-tile-title:600 17px/22px var(--font-display);--text-price-lg:600 32px/36px var(--font-display);--text-price:600 20px/24px var(--font-display);--text-wordmark:700 22px/24px var(--font-display);--text-body-lg:500 17px/24px var(--font-sans);--text-body:400 15px/22px var(--font-sans);--text-body-strong:700 15px/22px var(--font-sans);--text-small:500 13px/18px var(--font-sans);--text-caption:600 12px/16px var(--font-sans);--text-label:700 11px/14px var(--font-sans);--text-button:700 16px/20px var(--font-sans);--text-tab:600 11px/13px var(--font-sans);}}</style>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>O-14 Вироби і редактор</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+<link rel="stylesheet" href="./nazva.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400;1,500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width:860px;display:flex;gap:80px;align-items:flex-start">
+  <main class="scr" style="flex:none">
+    <header class="n-topbar n-glass"><h1 class="h2">Каталог</h1><button class="n-btn n-btn--primary n-btn--sm" style="height:44px"><svg class="n-ic n-ic--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Виріб</button></header>
+    <div class="pad" style="margin-top:8px"><div class="seg" role="tablist"><a role="tab" href="O11-Costumes.dc.html" style="flex:1;height:40px;border-radius:var(--radius-pill);display:grid;place-items:center;font:700 14px/18px var(--font-sans);color:var(--rose-ink);text-decoration:none">Костюми · 7</a><button role="tab" class="is-on" aria-selected="true">Вироби · 9</button></div></div>
+    <div class="n-list pad" style="margin-top:14px">
+      <div class="n-listrow"><div class="n-listrow__thumb n-photo n-photo--alt"></div><div class="n-listrow__main"><p class="n-listrow__title">Свічки «Хвоя»</p><span class="n-meta">420 ₴ / набір · 0,3 кг</span></div><div class="n-listrow__end"><span class="n-price" style="font-size:17px">5 шт</span><span class="n-pill n-pill--success">Показано</span></div></div>
+      <div class="n-listrow"><div class="n-listrow__thumb n-photo"></div><div class="n-listrow__main"><p class="n-listrow__title">Чашка «Сніжинка»</p><span class="n-meta">350 ₴ · 0,4 кг</span></div><div class="n-listrow__end"><span class="n-price" style="font-size:17px;color:var(--amber-ink)">2 шт</span><span class="n-pill n-pill--success">Показано</span></div></div>
+      <div class="n-listrow"><div class="n-listrow__thumb n-photo n-photo--alt"></div><div class="n-listrow__main"><p class="n-listrow__title">В'язана зірка</p><span class="n-meta">190 ₴ · 0,1 кг</span></div><div class="n-listrow__end"><span class="n-pill n-pill--danger">Розпродано</span><span class="n-pill n-pill--success">Показано</span></div></div>
+      <div class="n-listrow"><div class="n-listrow__thumb n-photo"></div><div class="n-listrow__main"><p class="n-listrow__title">Керамічний ангел</p><span class="n-meta">280 ₴ · 0,2 кг</span></div><div class="n-listrow__end"><span class="n-price" style="font-size:17px">4 шт</span><span class="n-pill n-pill--success">Показано</span></div></div>
+      <div class="n-listrow" style="opacity:.8"><div class="n-listrow__thumb n-photo n-photo--alt"></div><div class="n-listrow__main"><p class="n-listrow__title">Великодні писанки</p><span class="n-meta">260 ₴ · 0,2 кг</span></div><div class="n-listrow__end"><span class="n-price" style="font-size:17px">6 шт</span><span class="n-pill n-pill--muted">Приховано</span></div></div>
+    </div>
+  </main>
+
+  <main class="scr" style="flex:none;padding-bottom:130px">
+    <header class="n-topbar n-glass"><button class="n-btn n-btn--ghost n-btn--icon" aria-label="Назад"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg></button><span style="font:700 15px/20px var(--font-sans)">Новий виріб</span><span style="width:44px"></span></header>
+    <section class="pad" style="margin-top:12px">
+      <p class="n-field__label" style="margin:0 0 8px">Фото · до 6, перше — обкладинка</p>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+        <div class="ph-slot n-photo n-photo--alt"><span class="n-badge n-glass" style="left:6px;top:6px;font-size:11px">Обкладинка</span></div>
+        <div class="ph-slot n-photo"></div>
+        <button class="ph-add" aria-label="Додати фото"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      </div>
+    </section>
+    <section class="pad sec" style="display:flex;flex-direction:column;gap:14px">
+      <div class="n-field"><label class="n-field__label" for="in">Назва</label><div class="n-input" id="in">Свічник «Ялинка»</div></div>
+      <div class="n-field"><label class="n-field__label" for="id">Опис</label><div class="n-input" id="id" style="height:auto;padding:14px 16px;align-items:flex-start">Керамічний свічник під чайну свічку, ручне ліплення, зелена глазур.</div></div>
+      <div><p class="n-field__label" style="margin:0 0 8px">Категорії виробів</p><div class="n-row-h"><button class="n-chip n-chip--piece" style="height:40px">Свічки</button><button class="n-chip n-chip--selected">Кераміка</button><button class="n-chip n-chip--piece" style="height:40px">В'язаний декор</button></div></div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+        <div class="n-field"><label class="n-field__label" for="pr">Ціна</label><div class="n-input" id="pr">330<span class="n-meta" style="margin-left:auto">₴</span></div></div>
+        <div class="n-field"><label class="n-field__label" for="wt">Вага</label><div class="n-input is-error" id="wt"><span class="ph">0,0</span><span class="n-meta" style="margin-left:auto">кг</span></div></div>
+      </div>
+      <span class="n-field__error" style="margin-top:-8px"><svg class="n-ic n-ic--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.2v.3"/></svg>Вкажіть вагу — без неї виріб не зберегти</span>
+      <div class="n-field"><span class="n-field__label">Кількість в наявності</span><div class="n-step" style="align-self:flex-start"><button class="n-step__btn" aria-label="Менше"><svg class="n-ic n-ic--sm" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><span class="n-step__val">3</span><button class="n-step__btn" aria-label="Більше"><svg class="n-ic n-ic--sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div></div>
+    </section>
+    <section class="pad sec">
+      <div class="card" style="padding:4px 16px">
+        <div class="row-set"><span>Можна повернути за 14 днів<br><span class="n-meta">Діє лише для нових замовлень</span></span><button class="toggle is-on" role="switch" aria-checked="true" aria-label="Можна повернути"></button></div>
+        <div class="row-set"><span>Показувати в каталозі</span><button class="toggle is-on" role="switch" aria-checked="true" aria-label="Показувати в каталозі"></button></div>
+      </div>
+    </section>
+    <div class="n-actionbar n-glass sticky-bottom" style="padding-left:12px"><button class="n-btn n-btn--primary n-btn--owner n-btn--block" disabled>Зберегти</button></div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":1420}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
