@@ -3,29 +3,43 @@
 > **Completeness:** Partial
 
 ## About the business
-- A one-person business. The owner is the only owner. [Source: Owner]
-- It rents out children's costumes. Each costume is a single, unique item. [Source: Owner (confirmed from EX-01)]
-- It sells knick-knacks: homemade items such as candles. [Source: Owner]
-- Business name: TBD — see OQ-01
+- A one-person business. [Source: Owner]
+- Rents out children's costumes; each costume is a single, unique item. [Source: Owner]
+- Sells homemade knick-knacks, such as candles. [Source: Owner]
+- Business name: TBD (see [OQ-01](open-questions.md)).
 
 ## How it works today
-**Costumes.** A customer calls the owner and asks for a costume for a day. The owner checks the notebook to make sure no other customer has booked the same costume on that date, then writes the booking down. On the booked day, the customer comes to the owner's home and tries the costume on. If it fits, they pay the rest of the price (the price minus the booking fee already paid), leave a deposit in case the costume is damaged or lost, and take the costume. If it doesn't fit, the owner offers another costume that is free that day; if the customer refuses, the booking fee isn't returned. The next day, the customer brings the costume back. If it isn't broken or damaged, the owner returns the deposit. [Source: Owner]
+**Costumes** [Source: Owner]
+1. A customer calls and asks for a costume for a specific day.
+2. The owner checks the notebook to confirm the costume is free that day, records the booking, and the customer pays a booking fee.
+3. On the booked day, the customer tries the costume on at the owner's home:
+   - **Fits:** the customer pays the remaining price (price minus booking fee), leaves a deposit against damage or loss, and takes the costume.
+   - **Doesn't fit:** the owner offers another costume free that day; if the customer refuses, the booking fee is not refunded.
+4. The next day, the customer returns the costume; if it's undamaged, the owner returns the deposit.
+5. If a booked costume is damaged beyond repair, the owner offers the customer a swap; if they decline, the owner refunds the booking fee.
 
-If a costume is damaged and can't be fixed (very rare), the owner tells the customer who booked it and offers a swap. If they don't want one, the owner returns the booking fee. [Source: Owner]
+**Knick-knacks** [Source: Owner]
+1. A customer finds the items (e.g., in a Facebook group) and calls or messages the owner.
+2. The owner checks availability and, if needed, offers alternatives.
+3. The customer chooses one of:
+   - Pickup at the owner's home, paying on the spot.
+   - Card transfer, then postal delivery.
+   - Postal delivery, paying on receipt at the post office.
 
-**Knick-knacks.** For example, a person sees the owner's candles in a Facebook group, then calls or writes in a messenger. The owner checks whether those items are available and, if not, offers whatever else is available. The customer either picks the items up at the owner's home and pays there, or pays by card transfer and the owner sends them by post, or pays when receiving the parcel at the post office. [Source: Owner]
+**Contact with customers** [Source: Owner]
+- Mostly messengers: Telegram, Messenger, Viber, WhatsApp.
+- Phone.
+- Email (rarely read).
 
-**Contact with customers.** By phone, by email and mostly by messengers (Telegram, Messenger, Viber, WhatsApp). Email is rarely read. [Source: Owner]
+## Problem statement [Source: Owner]
+- The owner checks the notebook for every costume request.
+- Customers must call to find out whether a costume is free.
+- Customers "don't have a nice website to order the costumes."
+- The owner handles every request personally.
 
-## Problem statement (owner's words)
-- The owner needs to check the notebook every time a costume is requested. [Source: Owner]
-- Customers "don't have a nice website to order the costumes." [Source: Owner]
-- Customers have to call to ask whether a costume is booked. [Source: Owner]
-- The owner handles every request personally. [Source: Owner]
-
-## Vision
-- Customers can look through all available costumes on the website "in comfort and pleasure", in a nice way, and see whether a costume is free without calling. [Source: Owner]
-- Customers can easily find knick-knacks and order them without calling. [Source: Owner]
-- The owner just sees on the website who ordered what: "much less work and more productive". [Source: Owner]
-- The website helps make the shop popular. [Source: Owner]
-- A shop that "actually works" means "people can rent and people can buy". [Source: Owner]
+## Vision [Source: Owner]
+- Customers browse all costumes in a pleasant way and see availability without calling.
+- Customers easily find and order knick-knacks without calling.
+- The owner sees on the website who ordered what: "much less work and more productive."
+- The website helps make the shop popular.
+- Success means "people can rent and people can buy."

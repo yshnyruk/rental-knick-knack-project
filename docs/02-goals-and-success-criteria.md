@@ -1,20 +1,21 @@
 # Goals and Success Criteria
 > **Status:** Draft
 > **Completeness:** Complete
+> **Source:** Owner (all items)
 
 ## Goals
-| ID | Goal | Priority | Source |
-|----|------|----------|--------|
-| G-01 | Customers can look through all available costumes on the website comfortably and in a nice way | Not stated | Owner |
-| G-02 | Customers can see on the website whether a costume is free, without calling the owner | Not stated | Owner |
-| G-03 | Customers can easily find knick-knacks and order them on the website, without calling the owner | Not stated | Owner |
-| G-04 | Less work for the owner: no handling every request personally; the owner just sees who ordered what | Not stated | Owner |
-| G-05 | The website helps make the shop popular | Not stated | Owner |
+| ID | Goal |
+|----|------|
+| G-01 | Customers can browse the full costume catalog in a convenient, attractive way |
+| G-02 | Customers can see whether a costume is available on a chosen day, without calling the owner |
+| G-03 | Customers can easily find and order knick-knacks, without calling the owner |
+| G-04 | Less work for the owner: no handling every request personally, only reviewing who booked or ordered what |
+| G-05 | The website helps make the shop popular |
 
 ## Success criteria
-| ID | Criterion | How the owner will recognise it | Related Goal | Source |
-|----|-----------|----------------------------------|--------------|--------|
-| SC-01 | The shop "actually works" for costumes | People can rent costumes through the shop | G-01, G-02 | Owner |
-| SC-02 | The shop "actually works" for knick-knacks | People can buy knick-knacks through the shop | G-03 | Owner |
-| SC-03 | Less work for the owner | The owner no longer has to handle each call personally | G-04 | Owner |
-| SC-04 | The shop is better known | More people rent or buy through the website than through other platforms ("maybe") | G-05 | Owner |
+| ID | Criterion | Indicator | Goals |
+|----|-----------|-----------|-------|
+| SC-01 | Costume rental works | Customers rent costumes through the website | G-01, G-02 |
+| SC-02 | Knick-knack sales work | Customers buy knick-knacks through the website | G-03 |
+| SC-03 | Less manual work | The owner no longer handles each call personally | G-04 |
+| SC-04 | The shop is better known | More people rent or buy through the website than through other platforms (tentative) | G-05 |
