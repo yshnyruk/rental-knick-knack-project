@@ -1,0 +1,78 @@
+<!doctype html>
+<meta charset="utf-8"><style data-dc-design-system-vars>@layer{:root{--burgundy:#8a1538;--burgundy-ink:#5e0f27;--rose:#a8687a;--rose-ink:#8e5263;--cream:#fbf4ef;--blush:#f6e6e1;--card:#fffbf8;--hairline:#f0d9d6;--green:#1f8a5b;--green-ink:#176b47;--green-tint:#1f8a5b1f;--amber:#b8650f;--amber-ink:#8f4c08;--amber-tint:#b8650f1f;--error:#c0392b;--error-tint:#c0392b14;--burgundy-tint:#8a15381a;--on-burgundy:#fffbf8;--glass-fill:#fffbf89e;--glass-fill-strong:#fffbf8db;--glass-edge:#ffffffb8;--scrim:#5e0f2752;--photo-a:#8a1538;--photo-b:#5e0f27;--bokeh:#ffe7c4d9;--shadow-card:0 1px 2px rgba(94, 15, 39, 0.04), 0 8px 24px rgba(138, 21, 56, 0.07);--shadow-glass:inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 10px 32px rgba(94, 15, 39, 0.12);--shadow-float:0 -1px 0 rgba(255, 255, 255, 0.8), 0 -12px 40px rgba(94, 15, 39, 0.16);--shadow-button:0 6px 18px rgba(138, 21, 56, 0.28);--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--space-8:32px;--space-10:40px;--radius-sm:12px;--radius-md:20px;--radius-card:28px;--radius-sheet:32px;--radius-pill:999px;--blur-glass:24px;--opacity-dimmed:0.5;--frame-width:390px;--frame-height:844px;--tap-min:44px;--tap-owner:56px;--button-height:52px;--bento-row:228px;--font-display:"Playfair Display", Georgia, "Times New Roman", serif;--font-sans:Manrope, "Segoe UI", system-ui, sans-serif;--text-hero:600 34px/38px var(--font-display);--text-hero-italic:italic 400 30px/34px var(--font-display);--text-title-1:600 26px/30px var(--font-display);--text-title-2:600 20px/26px var(--font-display);--text-tile-title:600 17px/22px var(--font-display);--text-price-lg:600 32px/36px var(--font-display);--text-price:600 20px/24px var(--font-display);--text-wordmark:700 22px/24px var(--font-display);--text-body-lg:500 17px/24px var(--font-sans);--text-body:400 15px/22px var(--font-sans);--text-body-strong:700 15px/22px var(--font-sans);--text-small:500 13px/18px var(--font-sans);--text-caption:600 12px/16px var(--font-sans);--text-label:700 11px/14px var(--font-sans);--text-button:700 16px/20px var(--font-sans);--text-tab:600 11px/13px var(--font-sans);}}</style>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>C-14 Оформлення замовлення – пошта</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+<link rel="stylesheet" href="./nazva.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400;1,500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<main class="scr">
+  <header class="n-topbar n-glass">
+    <a class="n-btn n-btn--ghost n-btn--icon" href="C13-Cart.dc.html" aria-label="Назад"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6"></path></svg></a>
+    <span style="font:700 15px/20px var(--font-sans)">Оформлення</span><span style="width:44px"></span>
+  </header>
+  <section class="pad" style="margin-top:16px">
+    <span class="n-label n-label--craft">Замовлення виробів</span>
+    <div class="card" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;padding:12px 16px">
+      <div><p class="radio__t">Олена Коваль</p><span class="n-meta">+380 67 123 45 67</span></div>
+      <button class="n-btn n-btn--ghost n-btn--sm">Змінити</button>
+    </div>
+  </section>
+
+  <section class="pad sec">
+    <h2 class="h2" style="margin-bottom:12px">Отримання</h2>
+    <div style="display:flex;flex-direction:column;gap:10px" role="radiogroup">
+      <a class="radio" role="radio" aria-checked="false" href="C14-Pickup.dc.html" style="text-decoration:none"><span class="radio__dot"></span><div><p class="radio__t">Самовивіз</p><span class="n-meta">вул. Прикладна, 1, Київ · забрати протягом 3 днів</span></div></a>
+      <div class="radio is-on" role="radio" aria-checked="true" style="flex-wrap:wrap"><span class="radio__dot"></span><div style="flex:1"><p class="radio__t">Доставка поштою</p><span class="n-meta">Лише по Україні</span></div>
+        <div style="width:100%;display:flex;flex-direction:column;gap:12px;margin-top:6px">
+          <div class="n-row-h" role="radiogroup" aria-label="Служба доставки"><button class="n-chip n-chip--selected">Нова пошта</button><button class="n-chip n-chip--piece" style="height:40px;cursor:pointer">Укрпошта</button><button class="n-chip n-chip--piece" style="height:40px;cursor:pointer">Meest</button></div>
+          <div class="n-field"><label class="n-field__label" for="c">Місто</label><div class="n-input" id="c">Львів</div></div>
+          <div class="n-field"><label class="n-field__label" for="b">Відділення або поштомат</label><div class="n-input" id="b">Відділення №12</div></div>
+          <div class="n-field"><label class="n-field__label" for="r">Отримувач</label><div class="n-input" id="r">Олена Коваль, +380 67 123 45 67</div></div>
+          <div class="kv" style="padding:4px 0"><span>Доставка<br><span class="n-meta">розраховано за вагою 1,4 кг</span></span><b>95 ₴</b></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="pad sec">
+    <h2 class="h2" style="margin-bottom:12px">Оплата</h2>
+    <div style="display:flex;flex-direction:column;gap:10px" role="radiogroup">
+      <div class="radio" role="radio" aria-checked="false"><span class="radio__dot"></span><div><p class="radio__t">Онлайн</p><span class="n-meta">Картка, Apple Pay або Google Pay</span></div></div>
+      <div class="radio is-on" role="radio" aria-checked="true"><span class="radio__dot"></span><div><p class="radio__t">Накладений платіж</p><span class="n-meta">Зараз онлайн — передоплата за доставку в обидва боки, 190 ₴. Вона зараховується до суми, решту сплатите готівкою на пошті.</span></div></div>
+    </div>
+  </section>
+
+  <section class="pad sec">
+    <div class="card">
+      <div class="kv"><span>Товари</span><b>1 540 ₴</b></div>
+      <div class="kv"><span>Доставка</span><b>95 ₴</b></div>
+      <div class="kv kv--total"><span>Разом</span><b>1 635 ₴</b></div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px">
+        <div style="padding:12px;border-radius:var(--radius-md);background:var(--burgundy-tint)"><span class="n-label">Зараз</span><p class="n-price" style="margin:4px 0 0">190 ₴</p><span class="n-meta">онлайн</span></div>
+        <div style="padding:12px;border-radius:var(--radius-md);background:var(--blush)"><span class="n-label">На пошті</span><p class="n-price" style="margin:4px 0 0">1 445 ₴</p><span class="n-meta">готівкою</span></div>
+      </div>
+    </div>
+  </section>
+  <div class="n-actionbar n-glass sticky-bottom">
+    <div class="n-actionbar__sum"><span class="n-meta">Передоплата зараз</span><span class="n-price">190 ₴</span></div>
+    <a class="n-btn n-btn--primary" href="C15-Confirmed.dc.html">Сплатити 190 ₴</a>
+  </div>
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

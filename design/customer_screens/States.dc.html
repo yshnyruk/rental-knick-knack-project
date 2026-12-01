@@ -1,0 +1,76 @@
+<!doctype html>
+<meta charset="utf-8"><style data-dc-design-system-vars>@layer{:root{--burgundy:#8a1538;--burgundy-ink:#5e0f27;--rose:#a8687a;--rose-ink:#8e5263;--cream:#fbf4ef;--blush:#f6e6e1;--card:#fffbf8;--hairline:#f0d9d6;--green:#1f8a5b;--green-ink:#176b47;--green-tint:#1f8a5b1f;--amber:#b8650f;--amber-ink:#8f4c08;--amber-tint:#b8650f1f;--error:#c0392b;--error-tint:#c0392b14;--burgundy-tint:#8a15381a;--on-burgundy:#fffbf8;--glass-fill:#fffbf89e;--glass-fill-strong:#fffbf8db;--glass-edge:#ffffffb8;--scrim:#5e0f2752;--photo-a:#8a1538;--photo-b:#5e0f27;--bokeh:#ffe7c4d9;--shadow-card:0 1px 2px rgba(94, 15, 39, 0.04), 0 8px 24px rgba(138, 21, 56, 0.07);--shadow-glass:inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 10px 32px rgba(94, 15, 39, 0.12);--shadow-float:0 -1px 0 rgba(255, 255, 255, 0.8), 0 -12px 40px rgba(94, 15, 39, 0.16);--shadow-button:0 6px 18px rgba(138, 21, 56, 0.28);--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--space-8:32px;--space-10:40px;--radius-sm:12px;--radius-md:20px;--radius-card:28px;--radius-sheet:32px;--radius-pill:999px;--blur-glass:24px;--opacity-dimmed:0.5;--frame-width:390px;--frame-height:844px;--tap-min:44px;--tap-owner:56px;--button-height:52px;--bento-row:228px;--font-display:"Playfair Display", Georgia, "Times New Roman", serif;--font-sans:Manrope, "Segoe UI", system-ui, sans-serif;--text-hero:600 34px/38px var(--font-display);--text-hero-italic:italic 400 30px/34px var(--font-display);--text-title-1:600 26px/30px var(--font-display);--text-title-2:600 20px/26px var(--font-display);--text-tile-title:600 17px/22px var(--font-display);--text-price-lg:600 32px/36px var(--font-display);--text-price:600 20px/24px var(--font-display);--text-wordmark:700 22px/24px var(--font-display);--text-body-lg:500 17px/24px var(--font-sans);--text-body:400 15px/22px var(--font-sans);--text-body-strong:700 15px/22px var(--font-sans);--text-small:500 13px/18px var(--font-sans);--text-caption:600 12px/16px var(--font-sans);--text-label:700 11px/14px var(--font-sans);--text-button:700 16px/20px var(--font-sans);--text-tab:600 11px/13px var(--font-sans);}}</style>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>S Стани: порожні, валідація, система</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+<link rel="stylesheet" href="./nazva.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400;1,500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}.col{display:flex;flex-direction:column;gap:20px}.lock{display:flex;gap:8px;align-items:flex-start;font:500 13px/18px var(--font-sans);color:var(--burgundy-ink)}</style>
+</helmet>
+<div style="width:1330px;box-sizing:border-box;padding:24px;background:linear-gradient(180deg,var(--cream),var(--blush));display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-items:start">
+  <div class="col">
+    <p class="n-cap" style="margin:0">Завантаження · C-01</p>
+    <div class="n-bento" aria-busy="true" style="grid-auto-rows:160px">
+      <div class="n-tile n-tile--2x1" style="padding:0"><div class="n-skel" style="flex:0 0 50%;border-radius:0"></div><div style="flex:1;padding:14px;display:grid;gap:8px;align-content:center"><div class="n-skel n-skel--line" style="width:80%;height:16px"></div><div class="n-skel n-skel--line" style="width:60%"></div><div class="n-skel n-skel--line" style="width:45%"></div></div></div>
+      <div class="n-tile"><div class="n-skel" style="flex:1;border-radius:0"></div><div style="padding:12px;display:grid;gap:6px"><div class="n-skel n-skel--line" style="width:70%"></div></div></div>
+      <div class="n-tile"><div class="n-skel" style="flex:1;border-radius:0"></div><div style="padding:12px;display:grid;gap:6px"><div class="n-skel n-skel--line" style="width:55%"></div></div></div>
+    </div>
+    <p class="n-cap" style="margin:0">Порожньо</p>
+    <div class="n-empty" style="width:100%"><div class="n-empty__art"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg></div><h3 class="n-empty__title">Нічого не знайшли</h3><p class="n-empty__body">Жоден костюм не підходить під фільтри.</p><button class="n-btn n-btn--secondary">Скинути фільтри</button></div>
+    <div class="n-empty" style="width:100%"><div class="n-empty__art"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="4"></rect><path d="M3.5 10h17M8 3v4M16 3v4"></path></svg></div><h3 class="n-empty__title">На 24 грудня все зайнято</h3><p class="n-empty__body">Усі костюми на цей день уже заброньовані. Спробуйте іншу дату.</p><button class="n-btn n-btn--primary">Обрати іншу дату</button></div>
+    <div class="n-empty" style="width:100%"><div class="n-empty__art"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.8 6.3A2.2 2.2 0 1 1 12 8.5v1L3.8 15.6a1.3 1.3 0 0 0 .8 2.4h14.8a1.3 1.3 0 0 0 .8-2.4L12 9.5"></path></svg></div><h3 class="n-empty__title">Бронювання порожнє</h3><p class="n-empty__body">Оберіть дату і додайте костюми.</p><button class="n-btn n-btn--secondary">До костюмів</button></div>
+  </div>
+
+  <div class="col">
+    <p class="n-cap" style="margin:0">Порожньо</p>
+    <div class="n-empty" style="width:100%"><div class="n-empty__art"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4 4"></path></svg></div><h3 class="n-empty__title">За запитом «пірат» нічого</h3><p class="n-empty__body">Перевірте написання або спробуйте інше слово.</p></div>
+    <div class="n-empty" style="width:100%"><div class="n-empty__art"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6Z"></path><path d="M9 8V6.5a3 3 0 0 1 6 0V8"></path></svg></div><h3 class="n-empty__title">Кошик порожній</h3><p class="n-empty__body">Додайте свічки, кераміку чи в'язаний декор.</p><button class="n-btn n-btn--secondary">До виробів</button></div>
+    <div class="n-empty" style="width:100%"><div class="n-empty__art"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="3.5" width="15" height="17" rx="3.5"></rect><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4"></path></svg></div><h3 class="n-empty__title">Тут поки порожньо</h3><p class="n-empty__body">Ваші бронювання і замовлення з'являться тут.</p><button class="n-btn n-btn--secondary">До костюмів</button></div>
+    <p class="n-cap" style="margin:0">Заблоковані дії</p>
+    <div class="card" style="display:flex;flex-direction:column;gap:12px">
+      <div class="lock"><svg class="n-ic n-ic--sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="3"></rect><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"></path></svg>Костюми вже видано — скасувати чи замінити не можна.</div>
+      <div class="lock"><svg class="n-ic n-ic--sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="3"></rect><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"></path></svg>Замовлення вже надіслано — скасувати не можна.</div>
+      <div class="lock"><svg class="n-ic n-ic--sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="3"></rect><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"></path></svg>14 днів з отримання минули — повернення недоступне.</div>
+      <div class="lock"><svg class="n-ic n-ic--sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="3"></rect><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"></path></svg>Чашка «Сніжинка» не підлягає поверненню.</div>
+      <div class="lock"><svg class="n-ic n-ic--sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="3"></rect><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"></path></svg>Запит на повернення вже подано — дочекайтеся рішення.</div>
+    </div>
+  </div>
+
+  <div class="col">
+    <p class="n-cap" style="margin:0">Валідація</p>
+    <div class="card" style="display:flex;flex-direction:column;gap:14px">
+      <div class="n-field"><span class="n-field__label">Ім'я</span><div class="n-input is-error"><span class="ph">Як до вас звертатися</span></div><span class="n-field__error">Введіть ім'я</span></div>
+      <div class="n-field"><span class="n-field__label">Телефон</span><div class="n-input is-error">+380 67 12</div><span class="n-field__error">Введіть номер у форматі +380 XX XXX XX XX</span></div>
+      <div class="n-field"><span class="n-field__label">Email <i>(необов'язково)</i></span><div class="n-input is-error">olena.k@gmail</div><span class="n-field__error">Перевірте email — схоже, бракує частини адреси</span></div>
+      <div class="n-field"><span class="n-field__label">Відділення</span><div class="n-input is-error"><span class="ph">Номер або адреса відділення</span></div><span class="n-field__error">Оберіть відділення для доставки</span></div>
+    </div>
+    <p class="n-cap" style="margin:0">Повернення коштів · стани замовлення</p>
+    <div class="card" style="display:flex;flex-direction:column;gap:10px">
+      <div class="n-row-h"><span class="n-pill n-pill--warning">Повертаємо кошти</span><span class="n-meta">840 ₴ надійдуть на картку протягом кількох днів</span></div>
+      <div class="n-row-h"><span class="n-pill n-pill--danger">Повернено (посилка не отримана)</span></div>
+      <div class="n-row-h"><span class="n-pill n-pill--muted">Скасовано</span></div>
+    </div>
+    <p class="n-cap" style="margin:0">Система</p>
+    <div style="display:flex;flex-direction:column;gap:10px;align-items:flex-start">
+      <div class="n-toast n-toast--error" role="alert"><span class="n-toast__ic"><svg class="n-ic n-ic--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v6M12 16.5v.3"></path></svg></span>Немає з'єднання<a class="n-toast__act" href="#">Повторити</a></div>
+      <div class="n-toast n-toast--error" role="alert"><span class="n-toast__ic"><svg class="n-ic n-ic--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v6M12 16.5v.3"></path></svg></span>Щось пішло не так<a class="n-toast__act" href="#">Повторити</a></div>
+      <div class="n-toast" role="status"><span class="n-toast__ic"><svg class="n-ic n-ic--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"></path></svg></span>Збережено</div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1330,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
