@@ -2,7 +2,7 @@
 # One-time setup of a fresh Ubuntu 24.04 VPS. Run as root:
 #   curl -fsSL <raw url>/deploy/bootstrap-vps.sh | bash -s -- "<deploy ssh public key>"
 set -euo pipefail
-PUBKEY="${1:?pass the deploy user's SSH public key}"
+PUBKEY="${1:?pass the SSH public key of the deploy user}"
 
 apt-get update
 apt-get -y upgrade
