@@ -12,6 +12,7 @@ Anything left out is listed below.
 - `C05-Checkout.dc.html`
 - `C06-Payment.dc.html`
 - `C06-States.dc.html`
+- `C06b-Time.dc.html`
 - `C07-Confirmed.dc.html`
 - `C08-Booking.dc.html`
 - `C08-PickedUp.dc.html`
@@ -29,6 +30,7 @@ Anything left out is listed below.
 - `C18-Search.dc.html`
 - `C19-Mine.dc.html`
 - `C20-Profile.dc.html`
+- `Contact.dc.html`
 - `Main.dc.html`
 - `States.dc.html`
 - `canvas.json` — the canvas: its pages, where each artboard sits, its notes and shapes
