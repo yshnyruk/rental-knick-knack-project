@@ -52,8 +52,27 @@ The app creates its Settings row on first start, with the placeholder values fro
 
 Migrations run automatically when the API starts (`prisma migrate deploy`). They are forward-only, which is why `deploy.sh` takes a backup first. CI fails if `schema.prisma` changed without a migration.
 
+## Providers
+
+Set them in `/opt/nazva/.env`, then run `docker compose up -d api`. If a key is missing, the API refuses to start and names it in `docker compose logs api`.
+
+| Provider | What to get | Settings |
+|----------|-------------|----------|
+| **LiqPay** (payments, refunds) | A merchant account at liqpay.ua. In the shop settings, copy the public and private keys. | `PAYMENT_PROVIDER=liqpay`, `LIQPAY_PUBLIC_KEY`, `LIQPAY_PRIVATE_KEY` |
+| **TurboSMS** (customer messages, owner notifications, sign-in codes) | An account at turbosms.ua with a topped-up balance. Turn on the HTTP API to get a token. Register an SMS sender name (moderation takes a few days). | `MESSAGING_PROVIDER=turbosms`, `TURBOSMS_TOKEN`, `TURBOSMS_SMS_SENDER` |
+| Viber via TurboSMS (optional) | A Viber business sender, approved through TurboSMS. Ukrainian transactional Viber messages may also need registered templates. Until then, messages go by SMS. | `TURBOSMS_VIBER_SENDER` |
+| **SMTP** (email copies) | Any mailbox or mail service. Set SPF/DKIM for the From domain, or the mail lands in spam. | `EMAIL_PROVIDER=smtp`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` |
+
+**Test LiqPay before going live.**
+1. Start with the `sandbox_…` keys. The API logs a warning while they're in use.
+2. Book a costume and pay with card `4242 4242 4242 4242`. The booking should be confirmed. Card `4000 0000 0000 0002` should show "Оплата не пройшла".
+3. Cancel the booking before the day and check that the refund shows as done in O-10.
+4. Swap in the live keys.
+
+The callback URL is `https://<domain>/api/payments/callback`. The app sends it with every payment, so nothing needs to be set in the LiqPay dashboard.
+
 ## Before real customers
 
-- **Providers are mocks.** In production, `/api/dev` (the mock bank page and the message outbox) is switched off. Until real LiqPay and TurboSMS adapters exist, online payment can't complete, and **the owner can't receive a sign-in code**. The API logs a warning at startup.
+- Sign in to the admin once, to check that the sign-in code arrives on the owner's phone.
 - Off-site backups: set `BACKUP_RCLONE_REMOTE` (run `rclone config` as `deploy` first). Local backups don't survive losing the VPS.
 - Uptime monitoring: point an external checker (UptimeRobot, Better Stack) at `https://<domain>/api/health`. It returns 503 when the DB is unreachable.

@@ -1,11 +1,11 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { prisma } from '../db.js';
-import { forbidden } from '../lib/errors.js';
+import { badRequest, forbidden } from '../lib/errors.js';
 import { createBooking, cancelBookingLines, loadBooking, setPlannedTimes, swapCostume, takenOn } from '../services/bookings.js';
 import { cancelOrder, createOrder, loadOrder, quote } from '../services/orders.js';
 import { requestReturn, returnEligibility } from '../services/returns.js';
-import { checkoutInfo, handlePaymentCallback } from '../services/payments.js';
+import { checkoutInfo, handlePaymentCallback, startCheckout } from '../services/payments.js';
 import { processDueRefunds } from '../services/refunds.js';
 import { payments } from '../integrations/payments/index.js';
 import { savePhoto } from '../integrations/storage/local.js';
@@ -143,12 +143,26 @@ export async function customerRoutes(app: FastifyInstance) {
   });
 
   // ---------- payments (C-06) ----------
-  app.get('/payments/:id', async (req) => checkoutInfo((req.params as { id: string }).id));
+  app.get('/payments/:id', async (req) =>
+    checkoutInfo((req.params as { id: string }).id, { sync: (req.query as { sync?: string }).sync === '1' }),
+  );
 
-  /** LiqPay server_url callback */
+  app.post('/payments/:id/checkout', async (req) => {
+    const { method } = z.object({ method: z.enum(['card', 'apay', 'gpay']) }).parse(req.body);
+    return startCheckout((req.params as { id: string }).id, method);
+  });
+
+  /** LiqPay server_url callback (form-urlencoded: data, signature) */
   app.post('/payments/callback', async (req) => {
     const body = z.object({ data: z.string(), signature: z.string() }).parse(req.body);
-    await handlePaymentCallback(payments.parseCallback(body));
+    let result;
+    try {
+      result = payments.parseCallback(body);
+    } catch (e) {
+      req.log.warn({ err: e }, 'rejected payment callback');
+      throw badRequest('Invalid payment callback');
+    }
+    await handlePaymentCallback(result);
     kick();
     return { ok: true };
   });

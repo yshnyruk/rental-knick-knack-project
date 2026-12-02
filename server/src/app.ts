@@ -27,6 +27,10 @@ export async function buildApp() {
   const app = Fastify({ logger: { level: config.isProd ? 'info' : 'warn' }, bodyLimit: 2 * 1024 * 1024 });
 
   await app.register(cookie);
+  // LiqPay posts its callback as an HTML form (data=…&signature=…).
+  app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string' }, (_req, body, done) => {
+    done(null, Object.fromEntries(new URLSearchParams(body as string)));
+  });
   await app.register(multipart, { limits: { fileSize: 10 * 1024 * 1024, files: 6 } });
   mkdirSync(config.uploadsDir, { recursive: true });
   await app.register(fstatic, { root: config.uploadsDir, prefix: '/uploads/', decorateReply: false });

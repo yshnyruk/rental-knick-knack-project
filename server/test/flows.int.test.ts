@@ -13,6 +13,7 @@ import { expireBookingHolds, markNoShows } from '../src/services/bookings.js';
 import { cancelUncollectedPickups, pollTracking } from '../src/services/orders.js';
 import { processDueRefunds } from '../src/services/refunds.js';
 import { ZONE } from '../src/lib/time.js';
+import { encodeCallback } from '../src/integrations/payments/mockLiqpay.js';
 
 let app: FastifyInstance;
 const day = (plus: number) => DateTime.now().setZone(ZONE).plus({ days: plus }).toISODate()!;
@@ -278,5 +279,53 @@ describe('access', () => {
 
   it('a non-owner phone cannot request an owner code', async () => {
     expect((await call('POST', '/auth/code', { phone: '0671234567', as: 'owner' })).status).toBe(403);
+  });
+});
+
+describe('payment provider wire format', () => {
+  const callback = (payload: Record<string, unknown>) => {
+    const { data, signature } = encodeCallback(payload);
+    // Exactly how LiqPay posts: an HTML form, not JSON
+    return app.inject({
+      method: 'POST',
+      url: '/api/payments/callback',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      payload: new URLSearchParams({ data, signature }).toString(),
+    });
+  };
+
+  it('accepts a form-encoded callback, ignores intermediate statuses, and refuses checkout once paid', async () => {
+    const [a] = await costumeIds();
+    const { paymentId, token } = await book(day(5), [a]);
+    const p = await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } });
+
+    const start = await call('POST', `/payments/${paymentId}/checkout`, { method: 'apay' });
+    expect(start.body).toEqual({ mode: 'mock' });
+
+    const base = { order_id: paymentId, amount: p.amount / 100, currency: 'UAH', paytype: 'apay', payment_id: 'lp-1' };
+    expect((await callback({ ...base, status: '3ds_verify' })).statusCode).toBe(200);
+    expect((await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } })).status).toBe('PENDING');
+
+    expect((await callback({ ...base, status: 'success' })).statusCode).toBe(200);
+    const paid = await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } });
+    expect(paid).toMatchObject({ status: 'PAID', method: 'APPLE_PAY', providerRef: 'lp-1' });
+    expect((await call('GET', `/bookings/${token}`)).body.status).not.toBe('AWAITING_PAYMENT');
+
+    const info = await call('GET', `/payments/${paymentId}?sync=1`);
+    expect(info.body).toMatchObject({ status: 'PAID', late: false });
+    expect((await call('POST', `/payments/${paymentId}/checkout`, { method: 'card' })).status).toBe(409);
+  });
+
+  it('rejects a forged callback', async () => {
+    const [a] = await costumeIds();
+    const { paymentId } = await book(day(6), [a]);
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/payments/callback',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      payload: new URLSearchParams({ data: Buffer.from(JSON.stringify({ order_id: paymentId, status: 'success' })).toString('base64'), signature: 'forged' }).toString(),
+    });
+    expect(res.statusCode).toBeGreaterThanOrEqual(400);
+    expect((await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } })).status).toBe('PENDING');
   });
 });

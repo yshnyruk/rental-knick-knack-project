@@ -1,16 +1,13 @@
 import { prisma, type Db } from '../db.js';
 import { config } from '../config.js';
 import { formatUah } from '../lib/money.js';
-import { mockEmail, mockTurboSms } from '../integrations/messaging/mock.js';
+import { email, viberSms } from '../integrations/messaging/index.js';
 
 /**
  * Message texts — verbatim from docs/08-functional-requirements.md (MT-01 … MT-08).
  * Customers: Viber, or SMS without Viber, plus an email copy if they gave an email (FR-21).
  * Owner: Viber plus an email copy (FR-18).
  */
-const viberSms = mockTurboSms;
-const email = mockEmail;
-
 export const T = {
   mt01: (p: { name: string; costumes: string; date: string; pickupTime: string; address: string; returnTime: string; rest: number; deposit: number; link: string }) =>
     `Вітаємо, ${p.name}! Бронювання підтверджено: ${p.costumes} на ${p.date}. Забрати можна після ${p.pickupTime} за адресою ${p.address}, повернути — наступного дня до ${p.returnTime}. При отриманні: решта вартості ${formatUah(p.rest)} грн і застава ${formatUah(p.deposit)} грн. Переглянути чи змінити бронювання: ${p.link}`,

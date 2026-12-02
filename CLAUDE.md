@@ -16,7 +16,7 @@ server/                 Fastify API (TypeScript, ESM, Prisma 6)
   prisma/seed.ts        demo data from the design; exports seed() for tests
   src/domain/           pure rules, no I/O (orderMoney.ts: cancellations, COD prepayment, refunds)
   src/services/         business logic: bookings, orders, returns, payments, refunds, messages (MT texts), auth, history
-  src/integrations/     ports + mocks: payments (LiqPay-shaped), messaging (TurboSMS-shaped), post (Nova Post-shaped), storage (local disk)
+  src/integrations/     ports, mocks and real adapters: payments (LiqPay), messaging (TurboSMS, SMTP), post (Nova Post-shaped mock), storage (local disk). Picked by PAYMENT_PROVIDER / MESSAGING_PROVIDER / EMAIL_PROVIDER
   src/routes/           public.ts (catalog), customer.ts (token links), auth.ts, admin.ts (owner only), dev.ts (mock bank, outbox, parcels; not in prod)
   src/jobs/scheduler.ts in-process, idempotent: hold expiry, refund retries, no-shows, 3-day pickup expiry, tracking poll
   test/*.test.ts        unit; test/*.int.test.ts integration (real DB "nazva_test")
@@ -59,7 +59,9 @@ npm run typecheck            # server + web
 ## Decisions made with the user (not in the docs)
 
 - Stack: React, Node.js, Postgres; the rest was my choice.
-- Integrations: all mocked for v1, each shaped like a real provider so swapping is a config change.
+- Integrations: mocks for development. Real LiqPay, TurboSMS and SMTP adapters exist; Nova Post is still a mock.
+- C-06 with real LiqPay: card details are never entered on our site. The page keeps the design's Apple Pay / Google Pay / card buttons, and each opens LiqPay's hosted page limited to that method (`paytypes`). The customer returns with `?returned=1`, and the page polls `GET /payments/:id?sync=1`, which asks LiqPay for the status if the callback hasn't arrived. The checkout `expired_date` is the hold end (BR-28).
+- TurboSMS: hybrid Viber→SMS when `TURBOSMS_VIBER_SENDER` is set, SMS only otherwise. A hybrid send is recorded as VIBER (the delivered leg isn't known at send time).
 - Kept the design extras the docs lack: planned arrival time slots (C-06·1), extra filters and sorting, return reason/comment/photos and return method, contact sheet.
 - Card-transfer refunds for cash-paid returns: the card number is AES-GCM encrypted (`CARD_ENCRYPTION_KEY`), shown only to the owner, and erased when the money is marked returned or the request is rejected.
 - COD TBD (BR-53): on a partial cancel the prepayment is kept as paid, but capped at the new total and the excess refunded; the prepayment is never more than the order total.
@@ -78,6 +80,7 @@ npm run typecheck            # server + web
 ## Not done yet
 
 - Production with mock providers can't take online payments or deliver owner sign-in codes (`/api/dev` is off in prod).
-- Real providers (LiqPay, TurboSMS, SMTP, Nova Post API), and the branch/city lookup from the post service API.
+- Nova Post API, and the branch/city lookup from the post service API.
+- The LiqPay and TurboSMS adapters are unit-tested against their documented wire formats, but not yet against live accounts (sandbox keys and a token are needed).
 - Photo storage beyond local disk; image resizing.
 - Business name ("НАЗВА"), address and contacts are placeholders, editable in O-16.

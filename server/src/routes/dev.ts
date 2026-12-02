@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { prisma } from '../db.js';
+import { badRequest } from '../lib/errors.js';
 import { encodeCallback } from '../integrations/payments/mockLiqpay.js';
 import { handlePaymentCallback } from '../services/payments.js';
 import { payments } from '../integrations/payments/index.js';
@@ -19,6 +20,7 @@ export async function devRoutes(app: FastifyInstance) {
     const b = z
       .object({ paymentId: z.string(), method: z.enum(['card', 'apay', 'gpay']), outcome: z.enum(['success', 'failure']).default('success') })
       .parse(req.body);
+    if (payments.name !== 'mock-liqpay') throw badRequest('The mock bank works only with PAYMENT_PROVIDER=mock-liqpay');
     const p = await prisma.payment.findUniqueOrThrow({ where: { id: b.paymentId } });
     // Exactly what LiqPay would POST to server_url
     const cb = encodeCallback({
