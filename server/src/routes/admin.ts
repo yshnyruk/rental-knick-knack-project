@@ -535,7 +535,10 @@ export async function adminRoutes(app: FastifyInstance) {
     price: hryvnias,
     unit: z.string().max(20).nullish(),
     // Every knick-knack must have a weight (BR-50)
-    weightKg: z.number({ required_error: 'Вкажіть вагу — без неї виріб не зберегти' }).positive('Вкажіть вагу — без неї виріб не зберегти').max(30),
+    weightKg: z
+      .number({ error: (iss) => (iss.input === undefined ? 'Вкажіть вагу — без неї виріб не зберегти' : undefined) })
+      .positive('Вкажіть вагу — без неї виріб не зберегти')
+      .max(30),
     returnable: z.boolean(),
     stock: z.number().int().min(0).max(100000),
     categoryIds: z.array(z.string()).default([]),
