@@ -41,3 +41,7 @@ DATABASE_URL=postgresql://nazva:nazva@localhost:5432/nazva_test npx prisma migra
 npm run test:int -w server                 # end-to-end flows through the HTTP API
 npm run typecheck
 ```
+
+## Deploy
+
+One VPS with Docker Compose, deployed from GitHub Actions on every push to `main`. Setup and runbook: [deploy/README.md](deploy/README.md).

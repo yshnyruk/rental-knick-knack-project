@@ -4,6 +4,7 @@
  */
 import { PrismaClient } from '@prisma/client';
 import { pathToFileURL } from 'node:url';
+import { DEFAULT_SETTINGS } from '../src/services/settings.js';
 
 const uah = (n: number) => n * 100;
 
@@ -31,23 +32,7 @@ export async function seed(prisma: PrismaClient) {
     prisma.settings.deleteMany(),
   ]);
 
-  await prisma.settings.create({
-    data: {
-      id: 1,
-      shopName: 'НАЗВА',
-      costumePrice: uah(900),
-      bookingFee: uah(150),
-      deposit: uah(1000),
-      pickupTime: '15:00',
-      returnTime: '11:00',
-      pickupAddress: 'вул. Прикладна, 1, Київ',
-      contactPhone: '+380500000000',
-      contactViber: '+380500000000',
-      contactTelegram: 'nazva',
-      contactWhatsapp: '+380500000000',
-      contactEmail: 'hello@nazva.example',
-    },
-  });
+  await prisma.settings.create({ data: DEFAULT_SETTINGS });
 
   const cat = async (set: 'COSTUME' | 'ITEM', names: string[]) => {
     const out: Record<string, string> = {};
@@ -109,6 +94,11 @@ export async function seed(prisma: PrismaClient) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  // The seed wipes every table. Never let it touch a production database.
+  if (process.env.NODE_ENV === 'production') {
+    console.error('Refusing to seed: NODE_ENV=production (the seed deletes all data).');
+    process.exit(1);
+  }
   const prisma = new PrismaClient();
   seed(prisma)
     .then(() => console.log('Seeded: settings, 7 categories, 7 costumes, 7 knick-knacks'))

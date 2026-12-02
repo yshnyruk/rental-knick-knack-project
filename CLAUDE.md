@@ -20,6 +20,9 @@ server/                 Fastify API (TypeScript, ESM, Prisma 6)
   src/routes/           public.ts (catalog), customer.ts (token links), auth.ts, admin.ts (owner only), dev.ts (mock bank, outbox, parcels; not in prod)
   src/jobs/scheduler.ts in-process, idempotent: hold expiry, refund retries, no-shows, 3-day pickup expiry, tracking poll
   test/*.test.ts        unit; test/*.int.test.ts integration (real DB "nazva_test")
+deploy/                 production: compose (Caddy + api + Postgres), deploy/backup/restore scripts, VPS bootstrap; see deploy/README.md
+Dockerfile              targets `api` (migrates on start) and `web` (Caddy + static build)
+.github/workflows/ci.yml  typecheck, unit + integration tests, migration drift check, GHCR images, ssh deploy
 web/                    React 19 + Vite + React Router 7 + TanStack Query
   src/customer/         C-xx screens;  src/admin/  O-xx screens (lazy chunk);  src/dev/  outbox page
   src/components/       ui.tsx (Sheet, Field, Toast, Countdown…), Icon.tsx (icons from the design), Calendar.tsx
@@ -39,6 +42,7 @@ npm run typecheck            # server + web
 - The API runs on **3100**, because port 3000 is taken by VS Code Live Preview on this machine.
 - Prisma is pinned to **6.x** (classic client, no driver adapters); TypeScript to 5.9. Web and root must share one Vite major version, or the plugin types clash.
 - npm 11 blocks install scripts; Prisma engines download on `prisma generate` anyway.
+- Production: one VPS, Docker Compose, deploy on push to `main` (deploy/README.md). Exactly one API instance (in-process jobs, local uploads). The API creates the Settings row on start (`ensureSettings`); the seed refuses `NODE_ENV=production`. `config.ts` refuses to start in production with `DEV_SHOW_OTP=true`, a zero card key, or a non-https `PUBLIC_URL`.
 - Schema change: edit `schema.prisma`, run `npx prisma migrate dev --name <what>` in `server/`, then `migrate deploy` for `nazva_test`.
 
 ## Conventions
@@ -73,6 +77,7 @@ npm run typecheck            # server + web
 
 ## Not done yet
 
+- Production with mock providers can't take online payments or deliver owner sign-in codes (`/api/dev` is off in prod).
 - Real providers (LiqPay, TurboSMS, SMTP, Nova Post API), and the branch/city lookup from the post service API.
 - Photo storage beyond local disk; image resizing.
 - Business name ("НАЗВА"), address and contacts are placeholders, editable in O-16.

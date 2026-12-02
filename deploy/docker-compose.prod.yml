@@ -1,0 +1,67 @@
+# Production stack for one VPS. Lives at /opt/nazva/docker-compose.yml on the server.
+# Images come from GHCR; IMAGE_TAG is set by the deploy workflow (git SHA).
+name: nazva
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-nazva}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-nazva}
+      TZ: Europe/Kyiv
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    shm_size: 128mb
+    logging: &logging
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+    # No published port: reachable only from the api container.
+
+  api:
+    image: ${IMAGE_REPO:?set IMAGE_REPO}/api:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-nazva}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-nazva}
+      PUBLIC_URL: https://${DOMAIN}
+      UPLOADS_DIR: /data/uploads
+      PORT: "3100"
+      JOBS_ENABLED: "true"
+    volumes:
+      - uploads:/data/uploads
+    stop_grace_period: 20s
+    logging: *logging
+    # Exactly one replica: jobs run in-process (server/src/jobs/scheduler.ts).
+
+  web:
+    image: ${IMAGE_REPO}/web:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    logging: *logging
+
+volumes:
+  dbdata:
+  uploads:
+  caddy_data:
+  caddy_config:

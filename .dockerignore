@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+server/uploads
+.git
+.github
+.DS_Store
+**/*.log
+coverage
+design
+docs
+deploy/.env*
+deploy/backups

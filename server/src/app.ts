@@ -6,6 +6,7 @@ import { mkdirSync } from 'node:fs';
 import { ZodError } from 'zod';
 import { Prisma, type Session } from '@prisma/client';
 import { config } from './config.js';
+import { prisma } from './db.js';
 import { AppError, forbidden, unauthorized } from './lib/errors.js';
 import { sessionFromToken } from './services/auth.js';
 import { publicRoutes } from './routes/public.js';
@@ -57,7 +58,15 @@ export async function buildApp() {
   await app.register(adminRoutes, { prefix: '/api/admin' });
   if (!config.isProd) await app.register(devRoutes, { prefix: '/api/dev' });
 
-  app.get('/api/health', async () => ({ ok: true }));
+  // Liveness + database reachability; used by Docker and the deploy smoke test.
+  app.get('/api/health', { logLevel: 'warn' }, async (_req, reply) => {
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      return { ok: true };
+    } catch {
+      return reply.status(503).send({ ok: false });
+    }
+  });
   return app;
 }
 
