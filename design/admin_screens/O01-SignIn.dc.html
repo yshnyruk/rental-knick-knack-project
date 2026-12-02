@@ -21,8 +21,8 @@
     <span class="n-label">Кабінет власниці</span>
   </section>
   <section class="pad" style="margin-top:56px;display:flex;flex-direction:column;gap:16px">
-    <div class="n-field"><label class="n-field__label" for="ph">Телефон</label><div class="n-input" id="ph" style="height:56px">+380 50 000 00 00</div></div>
-    <div class="n-field"><label class="n-field__label" for="cd">Код із повідомлення</label><div class="n-input is-focus" id="cd" style="height:56px;letter-spacing:.4em;font-weight:700">4821</div><span class="n-field__hint">Надіслали у Viber/SMS</span></div>
+    <div class="n-field"><label class="n-field__label" for="ph">Телефон</label><div class="n-input" style="height:56px"><input id="ph" type="tel" inputmode="tel" autocomplete="tel" value="+380 50 000 00 00"></div></div>
+    <div class="n-field"><label class="n-field__label" for="cd">Код із повідомлення</label><div class="n-input is-focus" style="height:56px;letter-spacing:.4em;font-weight:700"><input id="cd" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="4" value="4821"></div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="n-field__hint">Надіслали у Viber/SMS</span><a href="#" style="font:600 13px/18px var(--font-sans);color:var(--burgundy);min-height:44px;display:inline-flex;align-items:center">Надіслати ще раз</a></div></div>
     <a class="n-btn n-btn--primary n-btn--owner n-btn--block" href="Main.dc.html" style="margin-top:8px">Увійти</a>
   </section>
 </main>

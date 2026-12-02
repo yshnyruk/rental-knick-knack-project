@@ -29,21 +29,21 @@ body{margin:0}
     <h1 class="h-hero" style="margin-top:8px">Костюми для свят</h1>
     <p class="h-hero-i">на один чарівний день</p>
   </section>
-  <div class="pad" style="position:relative;margin-top:20px">
-    <a href="C18-Search.dc.html" class="n-input n-search n-glass" style="text-decoration:none"><svg class="n-ic" viewBox="0 0 24 24" style="color:var(--rose)" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4 4"></path></svg><span class="ph">Костюм або виріб</span></a>
+  <div class="pad" style="position:relative;margin-top:20px;display:flex;gap:8px;align-items:center">
+    <a href="C18-Search.dc.html" class="n-input n-search n-glass" style="text-decoration:none;flex:1;min-width:0"><svg class="n-ic" viewBox="0 0 24 24" style="color:var(--rose)" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4 4"></path></svg><span class="ph">Костюм або виріб</span></a>
+    <a class="n-chip n-glass" href="C02-Filters.dc.html" aria-label="Фільтри і сортування (є активні)" style="text-decoration:none;position:relative;width:48px;height:48px;padding:0;justify-content:center;flex:none"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg><span style="position:absolute;top:9px;right:9px;width:9px;height:9px;border-radius:50%;background:var(--burgundy);box-shadow:0 0 0 2px var(--card)" aria-hidden="true"></span></a>
   </div>
   <div class="hscroll" style="margin-top:12px">
-    <button class="n-chip n-chip--date n-glass is-set"><svg class="n-ic n-ic--sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="4"></rect><path d="M3.5 10h17M8 3v4M16 3v4"></path></svg>24 грудня<svg class="n-ic n-ic--sm n-x" viewBox="0 0 24 24" aria-label="Очистити дату"><path d="M7 7l10 10M17 7 7 17"></path></svg></button>
-    <a class="n-chip n-glass" href="C02-Filters.dc.html" style="text-decoration:none"><svg class="n-ic n-ic--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg>Фільтри</a>
-  </div>
-  <div class="hscroll" style="margin-top:8px">
     <button class="n-chip n-chip--selected">Усі</button>
     <button class="n-chip n-glass">Дівчатка</button>
     <button class="n-chip n-glass">Хлопчики</button>
     <button class="n-chip n-glass">Тварини</button>
     <button class="n-chip n-glass">Принцеси</button>
   </div>
-  <p class="n-meta pad" style="margin:18px 0 10px">Вільні 24 грудня: 4 з 6 костюмів</p>
+  <div class="pad" style="display:flex;align-items:center;gap:12px;margin:16px 0 12px">
+    <span class="n-chip n-chip--date n-glass is-set" style="padding:0 4px 0 14px;gap:4px"><button style="all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:8px" aria-label="Дата оренди: 24 грудня, змінити"><svg class="n-ic n-ic--sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="4"></rect><path d="M3.5 10h17M8 3v4M16 3v4"></path></svg>24 грудня</button><button style="all:unset;cursor:pointer;width:32px;height:32px;display:grid;place-items:center;border-radius:50%" aria-label="Очистити дату"><svg class="n-ic n-ic--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"></path></svg></button></span>
+    <span class="n-meta">вільні 4 з 6 костюмів</span>
+  </div>
   <div class="n-bento pad">
     <a class="n-tile n-tile--2x2" href="C03-Costume.dc.html" style="text-decoration:none">
       <div class="n-tile__photo n-photo"><span class="n-badge n-badge--age n-glass">3–6 років</span></div>
@@ -103,7 +103,7 @@ body{margin:0}
   </nav>
 </main>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1720}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1694}}'>
 class Component extends DCLogic {
   renderVals() { return {}; }
 }

@@ -18,6 +18,7 @@ Anything left out is listed below.
 - `C09-Swap.dc.html`
 - `C10-Cancel.dc.html`
 - `C11-Items.dc.html`
+- `C11-FilterSort.dc.html`
 - `C12-Item.dc.html`
 - `C13-Cart.dc.html`
 - `C14-Pickup.dc.html`

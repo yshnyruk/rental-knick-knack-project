@@ -3,7 +3,7 @@
 <html lang="uk">
 <head>
 <meta charset="utf-8">
-<title>C-02 Фільтри костюмів</title>
+<title>C-02 Фільтри і сортування костюмів</title>
 <script src="./_runtime/react.js"></script>
 <script src="./_runtime/react-dom.js"></script>
 <script src="./_runtime/support.js"></script>
@@ -24,15 +24,9 @@
   <div class="n-scrim"></div>
   <section class="n-sheet n-glass n-glass--strong" role="dialog" aria-labelledby="ft">
     <div class="n-sheet__grab"></div>
-    <div class="n-sheet__head"><h2 class="n-sheet__title" id="ft">Фільтри</h2><button class="n-btn n-btn--ghost n-btn--icon" aria-label="Закрити"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"></path></svg></button></div>
+    <div class="n-sheet__head"><h2 class="n-sheet__title" id="ft">Фільтри і сортування</h2><a class="n-btn n-btn--ghost n-btn--icon" href="Main.dc.html" aria-label="Закрити"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"></path></svg></a></div>
 
-    <div class="n-field">
-      <label class="n-field__label" for="d">Дата оренди</label>
-      <div class="n-input" id="d"><svg class="n-ic" viewBox="0 0 24 24" style="color:var(--burgundy)" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="4"></rect><path d="M3.5 10h17M8 3v4M16 3v4"></path></svg>24 грудня, четвер<span class="n-meta" style="margin-left:auto">Змінити</span></div>
-      <span class="n-field__hint">Від сьогодні до 1 лютого</span>
-    </div>
-
-    <p class="n-field__label" style="margin:18px 0 8px">Категорії</p>
+    <p class="n-field__label" style="margin:0 0 8px">Категорії</p>
     <div class="n-row-h">
       <button class="n-chip n-chip--selected">Дівчатка</button>
       <button class="n-chip n-glass">Хлопчики</button>
@@ -49,6 +43,16 @@
         <label class="n-field__label" for="h">Зріст дитини</label>
         <div class="n-input" style="height:44px" id="h">112<span class="n-meta" style="margin-left:auto">см</span></div>
       </div>
+    </div>
+
+
+    <p class="n-field__label" id="srt" style="margin:20px 0 8px">Сортування</p>
+    <div class="n-row-h" role="radiogroup" aria-labelledby="srt">
+      <button class="n-chip n-glass" role="radio" aria-checked="false">За замовчуванням</button>
+      <button class="n-chip n-chip--selected" role="radio" aria-checked="true">Вік: від молодших</button>
+      <button class="n-chip n-glass" role="radio" aria-checked="false">Вік: від старших</button>
+      <button class="n-chip n-glass" role="radio" aria-checked="false">Зріст: від нижчих</button>
+      <button class="n-chip n-glass" role="radio" aria-checked="false">Зріст: від вищих</button>
     </div>
 
     <div class="n-sheet__foot">

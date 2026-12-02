@@ -25,20 +25,20 @@
     <h1 class="h-hero" style="margin-top:8px">Костюми для свят</h1>
     <p class="h-hero-i">на один чарівний день</p>
   </section>
-  <div class="pad" style="margin-top:20px">
-    <div class="n-input n-search n-glass"><svg class="n-ic" viewBox="0 0 24 24" style="color:var(--rose)" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4 4"></path></svg><span class="ph">Костюм або виріб</span></div>
+  <div class="pad" style="margin-top:20px;display:flex;gap:8px;align-items:center">
+    <a href="C18-Search.dc.html" class="n-input n-search n-glass" style="text-decoration:none;flex:1;min-width:0"><svg class="n-ic" viewBox="0 0 24 24" style="color:var(--rose)" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4 4"></path></svg><span class="ph">Костюм або виріб</span></a>
+    <a class="n-chip n-glass" href="C02-Filters.dc.html" aria-label="Фільтри і сортування" style="text-decoration:none;position:relative;width:48px;height:48px;padding:0;justify-content:center;flex:none"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg></a>
   </div>
   <div class="hscroll" style="margin-top:12px">
-    <button class="n-chip n-chip--date n-glass"><svg class="n-ic n-ic--sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="4"></rect><path d="M3.5 10h17M8 3v4M16 3v4"></path></svg>Оберіть дату</button>
-    <button class="n-chip n-glass"><svg class="n-ic n-ic--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg>Фільтри</button>
-  </div>
-  <div class="hscroll" style="margin-top:8px">
     <button class="n-chip n-chip--selected">Усі</button>
     <button class="n-chip n-glass">Дівчатка</button>
     <button class="n-chip n-glass">Хлопчики</button>
     <button class="n-chip n-glass">Тварини</button>
   </div>
-  <p class="n-meta pad" style="margin:18px 0 10px">Оберіть дату, щоб побачити вільні костюми</p>
+  <div class="pad" style="display:flex;align-items:center;gap:12px;margin:16px 0 12px">
+    <button class="n-chip n-chip--date n-glass"><svg class="n-ic n-ic--sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="4"></rect><path d="M3.5 10h17M8 3v4M16 3v4"></path></svg>Оберіть дату</button>
+    <span class="n-meta">щоб побачити вільні костюми</span>
+  </div>
   <div class="n-bento pad">
     <article class="n-tile n-tile--2x2">
       <div class="n-tile__photo n-photo"><span class="n-badge n-badge--age n-glass">3–6 років</span></div>
@@ -69,7 +69,7 @@
   </nav>
 </main>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1470}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1444}}'>
 class Component extends DCLogic {
   renderVals() { return {}; }
 }

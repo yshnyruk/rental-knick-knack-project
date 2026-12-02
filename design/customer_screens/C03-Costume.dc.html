@@ -55,23 +55,11 @@
   </section>
 
   <section class="pad sec">
-    <h2 class="h2" style="margin-bottom:12px">Вільні дні цього костюма</h2>
-    <div class="n-cal" style="width:100%">
-      <div class="n-cal__head"><span class="n-cal__month">Грудень 2026</span>
-        <div class="n-row-h"><button class="n-btn n-btn--ghost n-btn--icon" disabled="" aria-label="Попередній місяць" style="background:transparent"><svg class="n-ic" viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"></path></svg></button><button class="n-btn n-btn--ghost n-btn--icon" aria-label="Наступний місяць"><svg class="n-ic" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"></path></svg></button></div>
-      </div>
-      <div class="n-cal__grid">
-        <span class="n-cal__wd">Пн</span><span class="n-cal__wd">Вт</span><span class="n-cal__wd">Ср</span><span class="n-cal__wd">Чт</span><span class="n-cal__wd">Пт</span><span class="n-cal__wd">Сб</span><span class="n-cal__wd">Нд</span>
-        <span></span>
-        <button class="n-day is-free is-today">1</button><button class="n-day is-free">2</button><button class="n-day is-free">3</button><button class="n-day is-free">4</button><button class="n-day is-off" disabled="">5</button><button class="n-day is-off" disabled="">6</button>
-        <button class="n-day is-free">7</button><button class="n-day is-free">8</button><button class="n-day is-free">9</button><button class="n-day is-free">10</button><button class="n-day is-free">11</button><button class="n-day is-off" disabled="">12</button><button class="n-day is-off" disabled="">13</button>
-        <button class="n-day is-free">14</button><button class="n-day is-free">15</button><button class="n-day is-free">16</button><button class="n-day is-free">17</button><button class="n-day is-free">18</button><button class="n-day is-off" disabled="">19</button><button class="n-day is-free">20</button>
-        <button class="n-day is-free">21</button><button class="n-day is-off" disabled="">22</button><button class="n-day is-free">23</button><button class="n-day is-free is-selected" aria-pressed="true">24</button><button class="n-day is-off" disabled="">25</button><button class="n-day is-free">26</button><button class="n-day is-free">27</button>
-        <button class="n-day is-free">28</button><button class="n-day is-free">29</button><button class="n-day is-off" disabled="">30</button><button class="n-day is-off" disabled="">31</button>
-      </div>
-      <div class="n-cal__legend"><span><i class="n-dot"></i>Вільний</span><span><s style="opacity:.6">12</s>Зайнятий</span></div>
+    <div class="n-field">
+      <label class="n-field__label" for="rent-date">Дата оренди</label>
+      <button class="n-input" id="rent-date" aria-haspopup="dialog" style="cursor:pointer;text-align:left"><svg class="n-ic" viewBox="0 0 24 24" style="color:var(--burgundy)" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="4"></rect><path d="M3.5 10h17M8 3v4M16 3v4"></path></svg><span style="flex:1">24 грудня, четвер</span><span class="n-pill n-pill--success">Вільний</span><svg class="n-ic n-ic--sm" viewBox="0 0 24 24" style="color:var(--rose)" aria-hidden="true"><path d="m6 9.5 6 6 6-6"></path></svg></button>
+      
     </div>
-    <p class="n-meta" style="margin:10px 0 0">Дату 24 грудня перенесено з фільтра</p>
   </section>
 
   <div class="n-actionbar n-glass sticky-bottom">
@@ -80,7 +68,7 @@
   </div>
 </main>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1760}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1400}}'>
 class Component extends DCLogic {
   renderVals() { return {}; }
 }
