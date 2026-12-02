@@ -1,0 +1,541 @@
+// Data model — see docs/10-data-model.md (E-01 … E-11).
+// Money is stored in kopecks (Int). Booking days are stored as "YYYY-MM-DD" strings in Kyiv time (NFR-09).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- People & auth ----------
+
+// E-07
+model Customer {
+  id         String    @id @default(cuid())
+  name       String
+  phone      String    @unique // normalized +380XXXXXXXXX
+  email      String?
+  hasAccount Boolean   @default(false) // true once they sign in with a code
+  createdAt  DateTime  @default(now())
+  bookings   Booking[]
+  orders     Order[]
+  sessions   Session[]
+}
+
+model OtpCode {
+  id        String   @id @default(cuid())
+  phone     String
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([phone])
+}
+
+enum Role {
+  OWNER
+  CUSTOMER
+}
+
+model Session {
+  id         String    @id // random token (stored hashed)
+  role       Role
+  customerId String?
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime
+  createdAt  DateTime  @default(now())
+  // Owner: when the owner last opened "Today" (for "Нове з минулого візиту")
+  lastSeenAt DateTime?
+}
+
+// ---------- Catalog ----------
+
+enum CategorySet {
+  COSTUME
+  ITEM
+}
+
+// E-03
+model Category {
+  id        String             @id @default(cuid())
+  name      String
+  set       CategorySet
+  sortOrder Int                @default(0)
+  costumes  CostumeCategory[]
+  items     ItemCategory[]
+
+  @@unique([set, name])
+}
+
+enum CostumeStatus {
+  SHOWN
+  HIDDEN
+  TAKEN_OUT
+}
+
+// E-01
+model Costume {
+  id          String            @id @default(cuid())
+  name        String
+  description String            @default("")
+  ageMin      Int
+  ageMax      Int
+  heightMin   Int
+  heightMax   Int
+  status      CostumeStatus     @default(SHOWN)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  pieces      CostumePiece[]
+  categories  CostumeCategory[]
+  photos      Photo[]
+  damageNotes DamageNote[]
+  bookedLines BookingCostume[]
+  dayLocks    CostumeDayLock[]
+}
+
+// E-02
+model CostumePiece {
+  id        String  @id @default(cuid())
+  costumeId String
+  costume   Costume @relation(fields: [costumeId], references: [id], onDelete: Cascade)
+  name      String
+  sortOrder Int     @default(0)
+}
+
+model CostumeCategory {
+  costumeId  String
+  categoryId String
+  costume    Costume  @relation(fields: [costumeId], references: [id], onDelete: Cascade)
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([costumeId, categoryId])
+}
+
+model DamageNote {
+  id        String   @id @default(cuid())
+  costumeId String
+  costume   Costume  @relation(fields: [costumeId], references: [id], onDelete: Cascade)
+  text      String
+  createdAt DateTime @default(now())
+}
+
+enum ItemStatus {
+  SHOWN
+  HIDDEN
+}
+
+// E-05
+model Item {
+  id          String         @id @default(cuid())
+  name        String
+  description String         @default("")
+  price       Int // kopecks
+  unit        String? // e.g. "набір"
+  weightGrams Int // required (BR-50)
+  returnable  Boolean        @default(true)
+  stock       Int            @default(0)
+  status      ItemStatus     @default(SHOWN)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  categories  ItemCategory[]
+  photos      Photo[]
+  orderLines  OrderLine[]
+}
+
+model ItemCategory {
+  itemId     String
+  categoryId String
+  item       Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([itemId, categoryId])
+}
+
+// Up to six per costume or item; sortOrder 0 is the cover (BR-49)
+model Photo {
+  id        String   @id @default(cuid())
+  path      String
+  sortOrder Int      @default(0)
+  costumeId String?
+  costume   Costume? @relation(fields: [costumeId], references: [id], onDelete: Cascade)
+  itemId    String?
+  item      Item?    @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+// E-08 — single row with id = 1
+model Settings {
+  id             Int    @id @default(1)
+  shopName       String @default("НАЗВА")
+  costumePrice   Int // kopecks
+  bookingFee     Int
+  deposit        Int
+  pickupTime     String @default("15:00")
+  returnTime     String @default("11:00")
+  pickupAddress  String
+  contactPhone   String @default("")
+  contactViber   String @default("")
+  contactTelegram String @default("")
+  contactWhatsapp String @default("")
+  contactEmail   String @default("")
+}
+
+// ---------- Costume bookings ----------
+
+enum BookingStatus {
+  AWAITING_PAYMENT // 20-minute hold (BR-28)
+  BOOKED
+  PICKED_UP
+  FINISHED
+  CANCELED
+  NO_SHOW
+}
+
+enum BookingSource {
+  WEBSITE
+  OWNER
+}
+
+enum FeePaidBy {
+  ONLINE
+  OWNER_MARKED
+}
+
+// E-04
+model Booking {
+  id                String           @id @default(cuid())
+  number            Int              @unique @default(autoincrement())
+  customerId        String
+  customer          Customer         @relation(fields: [customerId], references: [id])
+  date              String // YYYY-MM-DD, Kyiv
+  status            BookingStatus
+  source            BookingSource    @default(WEBSITE)
+  // amounts as of booking time (BR-18)
+  price             Int
+  bookingFee        Int
+  deposit           Int
+  feePaidBy         FeePaidBy?
+  holdExpiresAt     DateTime?
+  accessToken       String           @unique
+  plannedPickupSlot String? // C-06·1, e.g. "15:00–16:00" or custom "≈ 17:30"
+  plannedReturnSlot String?
+  cancelReason      String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  costumes          BookingCostume[]
+  payments          Payment[]
+  refunds           Refund[]
+
+  @@index([date])
+  @@index([status])
+}
+
+enum BookingCostumeStatus {
+  BOOKED
+  CANCELED
+}
+
+model BookingCostume {
+  id         String               @id @default(cuid())
+  bookingId  String
+  booking    Booking              @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  costumeId  String
+  costume    Costume              @relation(fields: [costumeId], references: [id])
+  status     BookingCostumeStatus @default(BOOKED)
+  canceledAt DateTime?
+  lock       CostumeDayLock?
+}
+
+// One row per costume per day: the unique index makes double booking impossible (BR-01).
+// Deleted when the line is canceled, swapped, expires or becomes a no-show.
+model CostumeDayLock {
+  id               String         @id @default(cuid())
+  costumeId        String
+  costume          Costume        @relation(fields: [costumeId], references: [id])
+  date             String
+  bookingCostumeId String         @unique
+  bookingCostume   BookingCostume @relation(fields: [bookingCostumeId], references: [id], onDelete: Cascade)
+
+  @@unique([costumeId, date])
+  @@index([date])
+}
+
+// ---------- Knick-knack orders ----------
+
+enum OrderStatus {
+  AWAITING_PAYMENT
+  PLACED
+  COLLECTED
+  SENT
+  RECEIVED
+  RETURNED // parcel not collected
+  CANCELED
+}
+
+enum Fulfilment {
+  PICKUP
+  POST
+}
+
+enum PostService {
+  NOVA_POST
+  UKRPOSHTA
+  MEEST
+}
+
+enum OrderPaymentMethod {
+  ONLINE
+  CASH_ON_PICKUP
+  CASH_ON_DELIVERY
+}
+
+// E-06
+model Order {
+  id                String             @id @default(cuid())
+  number            Int                @unique @default(autoincrement())
+  customerId        String
+  customer          Customer           @relation(fields: [customerId], references: [id])
+  status            OrderStatus
+  fulfilment        Fulfilment
+  postService       PostService?
+  city              String?
+  branch            String?
+  recipientName     String?
+  recipientPhone    String?
+  deliveryCharge    Int                @default(0) // current, recalculated on partial cancel
+  paymentMethod     OrderPaymentMethod
+  prepayment        Int                @default(0) // COD prepayment currently counted (capped at total)
+  trackingNumber    String?
+  holdExpiresAt     DateTime?
+  pickupDeadline    DateTime?
+  placedAt          DateTime?
+  sentAt            DateTime?
+  receivedAt        DateTime? // collected at pickup, or received per tracking
+  accessToken       String             @unique
+  cancelReason      String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  lines             OrderLine[]
+  payments          Payment[]
+  refunds           Refund[]
+  returnRequests    ReturnRequest[]
+}
+
+model OrderLine {
+  id          String       @id @default(cuid())
+  orderId     String
+  order       Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  itemId      String
+  item        Item         @relation(fields: [itemId], references: [id])
+  name        String // snapshot
+  unitPrice   Int
+  weightGrams Int
+  returnable  Boolean // snapshot: changing the mark affects only new orders (BR-51)
+  quantity    Int
+  canceledQty Int          @default(0)
+  returnLines ReturnLine[]
+}
+
+// ---------- Money ----------
+
+enum PaymentKind {
+  BOOKING_FEE
+  ORDER
+  COD_PREPAYMENT
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  EXPIRED // hold ran out before payment
+}
+
+enum PaymentMethod {
+  CARD
+  APPLE_PAY
+  GOOGLE_PAY
+  OWNER_MARKED
+}
+
+// E-09 (money in)
+model Payment {
+  id          String         @id @default(cuid())
+  kind        PaymentKind
+  bookingId   String?
+  booking     Booking?       @relation(fields: [bookingId], references: [id])
+  orderId     String?
+  order       Order?         @relation(fields: [orderId], references: [id])
+  amount      Int
+  method      PaymentMethod?
+  status      PaymentStatus  @default(PENDING)
+  providerRef String?        @unique
+  kept        Boolean        @default(false) // COD prepayment kept after an uncollected parcel
+  paidAt      DateTime?
+  createdAt   DateTime       @default(now())
+  refunds     Refund[]
+}
+
+enum RefundStatus {
+  PENDING
+  DONE
+  FLAGGED // failed after 4 attempts (BR-30)
+  RETURNED_PERSONALLY
+}
+
+enum RefundReason {
+  CUSTOMER_CANCEL
+  OWNER_CANCEL
+  LATE_PAYMENT
+  PICKUP_EXPIRED
+  PARCEL_RETURNED
+  RETURN_REQUEST
+  COD_EXCESS
+}
+
+// E-09 (money out)
+model Refund {
+  id              String         @id @default(cuid())
+  paymentId       String?
+  payment         Payment?       @relation(fields: [paymentId], references: [id])
+  bookingId       String?
+  booking         Booking?       @relation(fields: [bookingId], references: [id])
+  orderId         String?
+  order           Order?         @relation(fields: [orderId], references: [id])
+  returnRequestId String?
+  returnRequest   ReturnRequest? @relation(fields: [returnRequestId], references: [id])
+  amount          Int
+  reason          RefundReason
+  description     String // "скасований костюм «Ельф», 22 грудня"
+  status          RefundStatus   @default(PENDING)
+  // true when no online payment exists to refund (fee marked paid by the owner, cash orders):
+  // the owner returns the money personally
+  manual          Boolean        @default(false)
+  attempts        Int            @default(0)
+  nextAttemptAt   DateTime       @default(now())
+  completedAt     DateTime?
+  createdAt       DateTime       @default(now())
+}
+
+// ---------- Returns ----------
+
+enum ReturnStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  ITEMS_RECEIVED
+  REFUNDED
+}
+
+enum ReturnReason {
+  DID_NOT_FIT
+  DAMAGED
+  NOT_AS_DESCRIBED
+  OTHER
+}
+
+enum ReturnMethod {
+  POST
+  IN_PERSON
+}
+
+enum CashRefundMethod {
+  CARD_TRANSFER
+  CASH
+}
+
+// E-10
+model ReturnRequest {
+  id               String            @id @default(cuid())
+  orderId          String
+  order            Order             @relation(fields: [orderId], references: [id])
+  status           ReturnStatus      @default(REQUESTED)
+  reason           ReturnReason
+  comment          String?
+  photoPaths       String[]
+  returnMethod     ReturnMethod
+  postService      PostService?
+  // Cash-paid orders only: how the owner returns the money
+  cashRefundMethod CashRefundMethod?
+  cardNumberEnc    String? // AES-256-GCM, erased once the money is returned
+  cardLast4        String?
+  rejectionReason  String?
+  returnedHow      CashRefundMethod? // what the owner actually did
+  decidedAt        DateTime?
+  itemsReceivedAt  DateTime?
+  refundedAt       DateTime?
+  createdAt        DateTime          @default(now())
+  lines            ReturnLine[]
+  refunds          Refund[]
+}
+
+model ReturnLine {
+  id              String        @id @default(cuid())
+  returnRequestId String
+  returnRequest   ReturnRequest @relation(fields: [returnRequestId], references: [id], onDelete: Cascade)
+  orderLineId     String
+  orderLine       OrderLine     @relation(fields: [orderLineId], references: [id])
+  quantity        Int
+}
+
+// ---------- History & messages ----------
+
+enum Actor {
+  CUSTOMER
+  OWNER
+  SYSTEM
+}
+
+// E-11
+model ChangeLog {
+  id         String   @id @default(cuid())
+  entityType String // BOOKING | ORDER | RETURN
+  entityId   String
+  action     String
+  actor      Actor
+  reason     String?
+  details    String?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+}
+
+enum MessageChannel {
+  VIBER
+  SMS
+  EMAIL
+}
+
+// Outbox of every message the shop sends (the mock providers only write here)
+model Message {
+  id        String         @id @default(cuid())
+  template  String // MT-01 … MT-08, OTP
+  channel   MessageChannel
+  recipient String
+  subject   String?
+  body      String
+  toOwner   Boolean        @default(false)
+  providerRef String?
+  createdAt DateTime       @default(now())
+}
+
+// Mock post service state (stands in for Nova Post / Ukrposhta / Meest tracking)
+enum ParcelState {
+  IN_TRANSIT
+  AT_BRANCH
+  RECEIVED
+  RETURNING
+  RETURNED
+}
+
+model MockParcel {
+  trackingNumber String      @id
+  service        PostService
+  state          ParcelState @default(IN_TRANSIT)
+  updatedAt      DateTime    @updatedAt
+}

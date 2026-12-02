@@ -1,0 +1,78 @@
+# CLAUDE.md
+
+Costume rental + handmade knick-knack shop (Ukraine). Customer site (mobile-first) and an owner admin, one monorepo.
+
+## Sources of truth
+
+1. **[docs/](docs/README.md) win.** IDs: BP (processes), BR (rules), UC, FR, MT (message texts), E (entities). Cite them in code comments when a rule comes from them.
+2. **[design/](design/) is reference only and has known problems.** Match its look; don't copy its mistakes. Screens: customer C-01…C-20, owner O-01…O-16. Its CSS lives in `web/src/styles/nazva.css`; app fixes go in `web/src/styles/app.css`, not in nazva.css.
+3. When docs and design disagree, or a doc says TBD, ask the user one question at a time. Don't guess.
+
+## Layout
+
+```
+server/                 Fastify API (TypeScript, ESM, Prisma 6)
+  prisma/schema.prisma  data model (E-01…E-11); money in kopecks (Int); booking days are "YYYY-MM-DD" strings in Kyiv time
+  prisma/seed.ts        demo data from the design; exports seed() for tests
+  src/domain/           pure rules, no I/O (orderMoney.ts: cancellations, COD prepayment, refunds)
+  src/services/         business logic: bookings, orders, returns, payments, refunds, messages (MT texts), auth, history
+  src/integrations/     ports + mocks: payments (LiqPay-shaped), messaging (TurboSMS-shaped), post (Nova Post-shaped), storage (local disk)
+  src/routes/           public.ts (catalog), customer.ts (token links), auth.ts, admin.ts (owner only), dev.ts (mock bank, outbox, parcels; not in prod)
+  src/jobs/scheduler.ts in-process, idempotent: hold expiry, refund retries, no-shows, 3-day pickup expiry, tracking poll
+  test/*.test.ts        unit; test/*.int.test.ts integration (real DB "nazva_test")
+web/                    React 19 + Vite + React Router 7 + TanStack Query
+  src/customer/         C-xx screens;  src/admin/  O-xx screens (lazy chunk);  src/dev/  outbox page
+  src/components/       ui.tsx (Sheet, Field, Toast, Countdown…), Icon.tsx (icons from the design), Calendar.tsx
+  src/lib/              format.ts (money, Ukrainian dates), store.ts (basket/cart in localStorage)
+```
+
+## Commands
+
+```bash
+npm run db:up && npm run db:migrate && npm run db:seed   # Postgres in Docker, schema, demo data
+npm run dev                  # API :3100 + web :5173 (Vite proxies /api and /uploads)
+npm test                     # unit
+npm run test:int -w server   # integration; needs DB nazva_test migrated
+npm run typecheck            # server + web
+```
+
+- The API runs on **3100**, because port 3000 is taken by VS Code Live Preview on this machine.
+- Prisma is pinned to **6.x** (classic client, no driver adapters); TypeScript to 5.9. Web and root must share one Vite major version, or the plugin types clash.
+- npm 11 blocks install scripts; Prisma engines download on `prisma generate` anyway.
+- Schema change: edit `schema.prisma`, run `npx prisma migrate dev --name <what>` in `server/`, then `migrate deploy` for `nazva_test`.
+
+## Conventions
+
+- UI text is Ukrainian; code and comments are English. Prices are shown in UAH; amounts travel as kopecks end to end.
+- All cut-offs use Kyiv time via `server/src/lib/time.ts`. Never compare raw UTC dates for business rules.
+- Messages are queued in an `Outbox` and flushed **after** the DB transaction commits. MT texts are verbatim from docs/08 in `services/messages.ts`.
+- Every change to bookings, orders and return requests writes `ChangeLog` (FR-49) via `services/history.ts`.
+- Double booking is prevented by the `CostumeDayLock` unique index (costumeId, date), not by checks in code. Release the lock on cancel, swap, expiry and no-show.
+- Stock is decremented with a conditional `updateMany` (no overselling).
+- Customer pages are reached by unguessable access tokens (`/b/:token`, `/o/:token`), which serve as the guest link. Admin routes require the OWNER session; the owner signs in with `OWNER_PHONE` + one-time code.
+- New business rule → put the pure part in `src/domain/`, unit-test it, and cover the flow in `test/flows.int.test.ts`.
+
+## Decisions made with the user (not in the docs)
+
+- Stack: React, Node.js, Postgres; the rest was my choice.
+- Integrations: all mocked for v1, each shaped like a real provider so swapping is a config change.
+- Kept the design extras the docs lack: planned arrival time slots (C-06·1), extra filters and sorting, return reason/comment/photos and return method, contact sheet.
+- Card-transfer refunds for cash-paid returns: the card number is AES-GCM encrypted (`CARD_ENCRYPTION_KEY`), shown only to the owner, and erased when the money is marked returned or the request is rejected.
+- COD TBD (BR-53): on a partial cancel the prepayment is kept as paid, but capped at the new total and the excess refunded; the prepayment is never more than the order total.
+- Pickup orders expire at the end of (order day + 3 days), Kyiv time.
+- FR-50 (owner cancels because the stock count was wrong): refund, and set the canceled items' stock to **0** rather than restoring it.
+
+## Defaults chosen during the build (change if the user disagrees)
+
+- New pickup/return times apply to existing bookings too (UC-08); only amounts are snapshotted per booking (BR-18).
+- MT-05 is not sent when an unpaid website hold expires; it is sent for owner-entered bookings, which already got MT-01.
+- Owner-entered bookings don't send MT-04 to the owner.
+- A refund of a fee the owner marked as paid can't go through the provider: it becomes a "manual" refund shown in O-10.
+- Order numbers start at 1001. "Busy" costume tiles stay clickable, so a customer can pick another day.
+- The pickup button (Видано) appears only from the booked day onward.
+
+## Not done yet
+
+- Real providers (LiqPay, TurboSMS, SMTP, Nova Post API), and the branch/city lookup from the post service API.
+- Photo storage beyond local disk; image resizing.
+- Business name ("НАЗВА"), address and contacts are placeholders, editable in O-16.
