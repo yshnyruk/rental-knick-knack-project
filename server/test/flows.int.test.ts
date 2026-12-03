@@ -24,8 +24,8 @@ async function call<T = any>(method: 'GET' | 'POST' | 'PUT', url: string, body?:
 }
 
 async function ownerCookie() {
-  const code = await call('POST', '/auth/code', { phone: config.ownerPhone, as: 'owner' });
-  const v = await call('POST', '/auth/verify', { phone: config.ownerPhone, code: code.body.devCode, as: 'owner' });
+  const code = await call('POST', '/auth/code', { email: config.ownerEmail, as: 'owner' });
+  const v = await call('POST', '/auth/verify', { email: config.ownerEmail, code: code.body.devCode, as: 'owner' });
   expect(v.status).toBe(200);
   return String(v.headers['set-cookie']).split(';')[0];
 }
@@ -267,18 +267,74 @@ describe('knick-knack orders', () => {
   });
 });
 
+async function customerCookie(email: string) {
+  const code = await call('POST', '/auth/code', { email, as: 'customer' });
+  expect(code.status).toBe(200);
+  const v = await call('POST', '/auth/verify', { email, code: code.body.devCode, as: 'customer' });
+  expect(v.status).toBe(200);
+  return String(v.headers['set-cookie']).split(';')[0];
+}
+
 describe('access', () => {
   it('admin API needs the owner session', async () => {
     expect((await call('GET', '/admin/today')).status).toBe(401);
-    const code = await call('POST', '/auth/code', { phone: '0671234567', as: 'customer' });
-    const v = await call('POST', '/auth/verify', { phone: '0671234567', code: code.body.devCode, as: 'customer' });
-    const customer = String(v.headers['set-cookie']).split(';')[0];
+    const customer = await customerCookie('new@example.com');
     expect((await call('GET', '/admin/today', undefined, customer)).status).toBe(403);
     expect((await call('GET', '/admin/today', undefined, await ownerCookie())).status).toBe(200);
   });
 
-  it('a non-owner phone cannot request an owner code', async () => {
-    expect((await call('POST', '/auth/code', { phone: '0671234567', as: 'owner' })).status).toBe(403);
+  it('a non-owner email cannot request an owner code', async () => {
+    expect((await call('POST', '/auth/code', { email: 'someone@example.com', as: 'owner' })).status).toBe(403);
+  });
+
+  it('sends the sign-in code by email only, case-insensitively', async () => {
+    const code = await call('POST', '/auth/code', { email: '  Owner@Example.COM ', as: 'owner' });
+    expect(code.status).toBe(200);
+    expect(code.body.devCode).toMatch(/^\d{6}$/);
+    const sent = await prisma.message.findMany({ where: { template: 'OTP' } });
+    expect(sent.map((m) => [m.channel, m.recipient])).toEqual([['EMAIL', config.ownerEmail]]);
+    expect(sent[0].body).toContain(code.body.devCode);
+  });
+
+  it('refuses a wrong code and caps codes per address', async () => {
+    await call('POST', '/auth/code', { email: 'cap@example.com', as: 'customer' });
+    expect((await call('POST', '/auth/verify', { email: 'cap@example.com', code: '000000x', as: 'customer' })).status).toBe(400);
+    // Older codes in the last hour count toward the cap
+    await prisma.otpCode.updateMany({ data: { createdAt: new Date(Date.now() - 60_000) } });
+    await prisma.otpCode.createMany({
+      data: Array.from({ length: 4 }, () => ({ email: 'cap@example.com', codeHash: 'x', expiresAt: new Date(), createdAt: new Date(Date.now() - 60_000) })),
+    });
+    expect((await call('POST', '/auth/code', { email: 'cap@example.com', as: 'customer' })).status).toBe(429);
+  });
+
+  it('signing in claims guest bookings made with that email; a phone alone claims nothing', async () => {
+    const [a, b] = await costumeIds();
+    await book(day(5), [a]); // guest, phone 0671234567, email o@example.com
+    const guest = await prisma.customer.findFirstOrThrow({ where: { phone: '+380671234567' } });
+
+    // Someone else signs in and books with the same phone: they get their own record, not the guest's bookings
+    const other = await customerCookie('stranger@example.com');
+    const ob = await call('POST', '/bookings', { date: day(6), costumeIds: [b], customer: { name: 'Чужий', phone: '0671234567', email: 'ignored@example.com' } }, other);
+    expect(ob.status).toBe(200);
+    const strangerAcc = await prisma.customer.findFirstOrThrow({ where: { email: 'stranger@example.com' } });
+    expect(strangerAcc.id).not.toBe(guest.id);
+    expect(strangerAcc.phone).toBe('+380671234567'); // phone comes from the form
+    expect(await prisma.customer.count({ where: { email: 'ignored@example.com' } })).toBe(0); // the account's email stays
+    expect((await prisma.booking.findFirstOrThrow({ where: { date: day(6) } })).customerId).toBe(strangerAcc.id);
+
+    // A later guest booking with that phone still goes to the guest record, never into the account
+    await book(day(7), [a]);
+    expect((await prisma.booking.findFirstOrThrow({ where: { date: day(7) } })).customerId).toBe(guest.id);
+
+    // The person who owns o@example.com signs in: their guest record becomes the account
+    const owner = await customerCookie('O@example.com');
+    const me = await call('GET', '/me', undefined, owner);
+    expect(me.body.customer).toMatchObject({ name: 'Олена', phone: '+380671234567', email: 'o@example.com' });
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: guest.id } })).hasAccount).toBe(true);
+
+    // Profile: name and phone editable, the email stays
+    const put = await call('PUT', '/me', { name: 'Олена К.', phone: '0509998877' }, owner);
+    expect(put.body).toEqual({ name: 'Олена К.', phone: '+380509998877', email: 'o@example.com' });
   });
 });
 

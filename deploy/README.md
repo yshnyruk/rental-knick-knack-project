@@ -59,9 +59,9 @@ Set them in `/opt/nazva/.env`, then run `docker compose up -d api`. If a key is 
 | Provider | What to get | Settings |
 |----------|-------------|----------|
 | **LiqPay** (payments, refunds) | A merchant account at liqpay.ua. In the shop settings, copy the public and private keys. | `PAYMENT_PROVIDER=liqpay`, `LIQPAY_PUBLIC_KEY`, `LIQPAY_PRIVATE_KEY` |
-| **TurboSMS** (customer messages, owner notifications, sign-in codes) | An account at turbosms.ua with a topped-up balance. Turn on the HTTP API to get a token. Register an SMS sender name (moderation takes a few days). | `MESSAGING_PROVIDER=turbosms`, `TURBOSMS_TOKEN`, `TURBOSMS_SMS_SENDER` |
+| **TurboSMS** (customer messages, owner notifications) | An account at turbosms.ua with a topped-up balance. Turn on the HTTP API to get a token. Register an SMS sender name (moderation takes a few days). | `MESSAGING_PROVIDER=turbosms`, `TURBOSMS_TOKEN`, `TURBOSMS_SMS_SENDER` |
 | Viber via TurboSMS (optional) | A Viber business sender, approved through TurboSMS. Ukrainian transactional Viber messages may also need registered templates. Until then, messages go by SMS. | `TURBOSMS_VIBER_SENDER` |
-| **SMTP** (email copies) | Any mailbox or mail service. Set SPF/DKIM for the From domain, or the mail lands in spam. | `EMAIL_PROVIDER=smtp`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` |
+| **SMTP** (sign-in codes, email copies) | Free: a Gmail account with 2-Step Verification and an [app password](https://myaccount.google.com/apppasswords); host `smtp.gmail.com`, port 587, user and From = that Gmail address (about 500 emails a day). With your own domain, any mail service works; set SPF/DKIM or mail lands in spam. | `EMAIL_PROVIDER=smtp`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, and `OWNER_EMAIL` (the owner's sign-in address) |
 
 **Test LiqPay before going live.**
 1. Start with the `sandbox_…` keys. The API logs a warning while they're in use.

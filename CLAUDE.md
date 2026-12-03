@@ -61,6 +61,7 @@ npm run typecheck            # server + web
 - Stack: React, Node.js, Postgres; the rest was my choice.
 - Integrations: mocks for development. Real LiqPay, TurboSMS and SMTP adapters exist; Nova Post is still a mock.
 - C-06 with real LiqPay: card details are never entered on our site. The page keeps the design's Apple Pay / Google Pay / card buttons, and each opens LiqPay's hosted page limited to that method (`paytypes`). The customer returns with `?returned=1`, and the page polls `GET /payments/:id?sync=1`, which asks LiqPay for the status if the callback hasn't arrived. The checkout `expired_date` is the hold end (BR-28).
+- Sign-in (customer and owner) is by a 6-digit code sent by **email only** (free via Gmail SMTP), not Viber/SMS. The owner signs in with `OWNER_EMAIL`. Accounts are keyed by the verified, lowercase email, which can't be changed; the phone is an editable contact detail and no longer unique. Signing in claims the latest guest record with that email; guest bookings match guest records by phone only, never an account. Max 5 codes per address per hour.
 - TurboSMS: hybrid Viber→SMS when `TURBOSMS_VIBER_SENDER` is set, SMS only otherwise. A hybrid send is recorded as VIBER (the delivered leg isn't known at send time).
 - Kept the design extras the docs lack: planned arrival time slots (C-06·1), extra filters and sorting, return reason/comment/photos and return method, contact sheet.
 - Card-transfer refunds for cash-paid returns: the card number is AES-GCM encrypted (`CARD_ENCRYPTION_KEY`), shown only to the owner, and erased when the money is marked returned or the request is rejected.
@@ -79,7 +80,7 @@ npm run typecheck            # server + web
 
 ## Not done yet
 
-- Production with mock providers can't take online payments or deliver owner sign-in codes (`/api/dev` is off in prod).
+- Production with mock providers can't take online payments or deliver sign-in codes without SMTP (`/api/dev` is off in prod).
 - Nova Post API, and the branch/city lookup from the post service API.
 - The LiqPay and TurboSMS adapters are unit-tested against their documented wire formats, but not yet against live accounts (sandbox keys and a token are needed).
 - Photo storage beyond local disk; image resizing.

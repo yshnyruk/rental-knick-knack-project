@@ -29,7 +29,7 @@ export function OrderCheckoutPage() {
   const toast = useToast();
   const shop = useShop();
   const { loading, lines } = useCartItems();
-  const { v, setV } = useContactForm();
+  const { v, setV, signedIn } = useContactForm();
   const [fulfilment, setFulfilment] = useState<Fulfilment>('PICKUP');
   const [service, setService] = useState<Service>('NOVA_POST');
   const [method, setMethod] = useState<Method>('ONLINE');
@@ -101,7 +101,7 @@ export function OrderCheckoutPage() {
         <span className="n-label n-label--craft">Замовлення виробів</span>
         <h1 className="h2" style={{ marginTop: 6 }}>Ваші контакти</h1>
       </section>
-      <section className="pad sec"><ContactFields value={v} onChange={setV} errors={errors} /></section>
+      <section className="pad sec"><ContactFields value={v} onChange={setV} errors={errors} emailLocked={signedIn} /></section>
 
       <section className="pad sec stack">
         <h2 className="h2">Отримання</h2>

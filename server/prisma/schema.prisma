@@ -16,25 +16,28 @@ datasource db {
 model Customer {
   id         String    @id @default(cuid())
   name       String
-  phone      String    @unique // normalized +380XXXXXXXXX
-  email      String?
-  hasAccount Boolean   @default(false) // true once they sign in with a code
+  phone      String    @default("") // normalized +380XXXXXXXXX; "" for an account that hasn't booked yet
+  email      String? // lowercase; for an account it is the sign-in email and can't be changed
+  hasAccount Boolean   @default(false) // true once they sign in with an email code
   createdAt  DateTime  @default(now())
   bookings   Booking[]
   orders     Order[]
   sessions   Session[]
+
+  @@index([phone])
+  @@index([email])
 }
 
 model OtpCode {
   id        String   @id @default(cuid())
-  phone     String
+  email     String // lowercase
   codeHash  String
   expiresAt DateTime
   attempts  Int      @default(0)
   usedAt    DateTime?
   createdAt DateTime @default(now())
 
-  @@index([phone])
+  @@index([email])
 }
 
 enum Role {

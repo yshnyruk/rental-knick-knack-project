@@ -21,7 +21,7 @@ export function validateContact(c: { name: string; phone: string; email: string 
 }
 
 /** Contacts block shared by both checkouts (C-05, C-14). */
-export function ContactFields({ value, onChange, errors }: { value: { name: string; phone: string; email: string }; onChange: (v: { name: string; phone: string; email: string }) => void; errors: Errors }) {
+export function ContactFields({ value, onChange, errors, emailLocked }: { value: { name: string; phone: string; email: string }; onChange: (v: { name: string; phone: string; email: string }) => void; errors: Errors; emailLocked?: boolean }) {
   return (
     <div className="stack">
       <Field label="Ім'я" id="c-name" error={errors.name}>
@@ -30,8 +30,8 @@ export function ContactFields({ value, onChange, errors }: { value: { name: stri
       <Field label="Телефон" id="c-phone" error={errors.phone}>
         <TextInput id="c-phone" value={value.phone} onChange={(phone) => onChange({ ...value, phone })} error={!!errors.phone} type="tel" inputMode="tel" autoComplete="tel" placeholder="+380 XX XXX XX XX" />
       </Field>
-      <Field label="Email" optional id="c-email" error={errors.email}>
-        <TextInput id="c-email" value={value.email} onChange={(email) => onChange({ ...value, email })} error={!!errors.email} type="email" autoComplete="email" placeholder="name@example.com" />
+      <Field label="Email" optional={!emailLocked} id="c-email" error={errors.email} hint={emailLocked ? 'Пошта вашого акаунта' : undefined}>
+        <TextInput id="c-email" value={value.email} onChange={(email) => onChange({ ...value, email })} error={!!errors.email} type="email" autoComplete="email" placeholder="name@example.com" disabled={emailLocked} />
       </Field>
     </div>
   );
@@ -43,7 +43,8 @@ export function useContactForm() {
   const [v, setV] = useState(stored);
   useEffect(() => {
     const c = me.data?.customer;
-    if (c) setV((x) => ({ name: x.name || c.name, phone: c.phone, email: x.email || c.email || '' }));
+    // Signed in: the email is the account's sign-in address; the phone is theirs once they've booked.
+    if (c) setV((x) => ({ name: x.name || c.name, phone: c.phone || x.phone, email: c.email ?? '' }));
   }, [me.data]);
   return { v, setV, signedIn: me.data?.role === 'CUSTOMER' };
 }
@@ -113,7 +114,7 @@ export function CheckoutPage() {
       )}
 
       <section className="pad sec">
-        <ContactFields value={v} onChange={setV} errors={errors} />
+        <ContactFields value={v} onChange={setV} errors={errors} emailLocked={signedIn} />
       </section>
 
       <section className="pad sec">
