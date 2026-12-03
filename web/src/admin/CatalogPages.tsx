@@ -209,10 +209,15 @@ export function CostumeEditorPage() {
   const [piece, setPiece] = useState('');
   const [note, setNote] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // Fill the form once per record. Refetches (after a photo or damage-note change) must not overwrite unsaved edits,
+  // or a category picked before adding a photo is silently dropped on the next save.
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
   useEffect(() => {
     const c = q.data;
-    if (c) setF({ name: c.name, description: c.description, ageMin: String(c.ageMin), ageMax: String(c.ageMax), heightMin: String(c.heightMin), heightMax: String(c.heightMax), categoryIds: c.categoryIds, pieces: c.pieces, shown: c.status === 'SHOWN' });
-  }, [q.data]);
+    if (!c || loadedFor === rawId) return;
+    setLoadedFor(rawId!);
+    setF({ name: c.name, description: c.description, ageMin: String(c.ageMin), ageMax: String(c.ageMax), heightMin: String(c.heightMin), heightMax: String(c.heightMax), categoryIds: c.categoryIds, pieces: c.pieces, shown: c.status === 'SHOWN' });
+  }, [q.data, rawId, loadedFor]);
   if (!isNew && q.isLoading) return <Loading />;
   if (q.error) return <ErrorState error={q.error} />;
   const c = q.data;
@@ -381,10 +386,14 @@ export function ItemEditorPage() {
   const toast = useToast();
   const [f, setF] = useState({ name: '', description: '', price: '', unit: '', weight: '', stock: 0, returnable: true, shown: true, categoryIds: [] as string[] });
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // Fill the form once per record, so a refetch after a photo change can't overwrite unsaved edits (see CostumeEditorPage).
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
   useEffect(() => {
     const i = q.data;
-    if (i) setF({ name: i.name, description: i.description, price: String(i.price / 100), unit: i.unit ?? '', weight: String(i.weightGrams / 1000).replace('.', ','), stock: i.stock, returnable: i.returnable, shown: i.status === 'SHOWN', categoryIds: i.categoryIds });
-  }, [q.data]);
+    if (!i || loadedFor === rawId) return;
+    setLoadedFor(rawId!);
+    setF({ name: i.name, description: i.description, price: String(i.price / 100), unit: i.unit ?? '', weight: String(i.weightGrams / 1000).replace('.', ','), stock: i.stock, returnable: i.returnable, shown: i.status === 'SHOWN', categoryIds: i.categoryIds });
+  }, [q.data, rawId, loadedFor]);
   if (!isNew && q.isLoading) return <Loading />;
   if (q.error) return <ErrorState error={q.error} />;
   const weightKg = Number(f.weight.replace(',', '.'));
