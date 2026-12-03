@@ -142,7 +142,7 @@ export function MorePage() {
 
       <section className="pad sec stack">
         <button className="n-btn n-btn--primary n-btn--owner n-btn--block" disabled={busy} onClick={save}>Зберегти</button>
-        <button className="n-btn n-btn--ghost" onClick={async () => { await api.post('/auth/logout'); await qc.invalidateQueries(); nav('/admin/login'); }}>Вийти</button>
+        <button className="n-btn n-btn--ghost" onClick={async () => { await api.post('/auth/logout'); qc.clear(); nav('/', { replace: true }); }}>Вийти</button>
       </section>
     </main>
   );
