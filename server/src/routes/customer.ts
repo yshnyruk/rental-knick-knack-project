@@ -9,6 +9,7 @@ import { checkoutInfo, handlePaymentCallback, startCheckout } from '../services/
 import { processDueRefunds } from '../services/refunds.js';
 import { payments } from '../integrations/payments/index.js';
 import { savePhoto } from '../integrations/storage/local.js';
+import { slidingWindow } from '../lib/rateLimit.js';
 import { costumeOut } from './serialize.js';
 import { bookingView, orderView } from './views.js';
 import { requireCustomer } from '../app.js';
@@ -23,18 +24,8 @@ function requireEmail<T extends { email?: string | null }>(c: T): T {
 const sessionCustomer = (req: FastifyRequest) => (req.session?.role === 'CUSTOMER' ? req.session.customerId : null);
 const kick = () => void processDueRefunds().catch(() => {});
 
-// Return-photo uploads per order per hour. In memory: the API runs as exactly one instance.
-const UPLOADS_PER_HOUR = 20;
-const uploads = new Map<string, number[]>();
-function takeUploadSlot(orderId: string): boolean {
-  const since = Date.now() - 3600_000;
-  const recent = (uploads.get(orderId) ?? []).filter((t) => t > since);
-  if (recent.length >= UPLOADS_PER_HOUR) return false;
-  recent.push(Date.now());
-  uploads.set(orderId, recent);
-  if (uploads.size > 10_000) for (const [k, v] of uploads) if (!v.some((t) => t > since)) uploads.delete(k);
-  return true;
-}
+// Return-photo uploads: 20 per order per hour.
+const uploadsPerOrder = slidingWindow(20, 3600_000);
 
 export async function customerRoutes(app: FastifyInstance) {
   // ---------- bookings ----------
@@ -144,10 +135,10 @@ export async function customerRoutes(app: FastifyInstance) {
     const { token } = req.params as { token: string };
     const o = await prisma.order.findUnique({ where: { accessToken: token }, select: { id: true, status: true } });
     if (!o || o.status === 'AWAITING_PAYMENT') throw notFound('Замовлення не знайдено');
-    if (!takeUploadSlot(o.id)) throw tooMany('Забагато фото. Спробуйте пізніше.');
+    if (!uploadsPerOrder.take(o.id)) throw tooMany('Забагато фото. Спробуйте пізніше.');
     const file = await req.file();
     if (!file) throw forbidden('Немає файлу');
-    return { path: await savePhoto(file.filename, await file.toBuffer()) };
+    return { path: await savePhoto(await file.toBuffer(), 'returns') };
   });
 
   app.post('/orders/:token/returns', async (req) => {
@@ -157,7 +148,8 @@ export async function customerRoutes(app: FastifyInstance) {
         lines: z.array(z.object({ orderLineId: z.string(), quantity: z.number().int().min(0) })),
         reason: z.enum(['DID_NOT_FIT', 'DAMAGED', 'NOT_AS_DESCRIBED', 'OTHER']),
         comment: z.string().max(1000).optional(),
-        photoPaths: z.array(z.string().startsWith('/uploads/')).max(6).optional(),
+        // Only photos uploaded for a return, never catalogue photos or arbitrary paths.
+        photoPaths: z.array(z.string().regex(/^\/uploads\/returns\/[0-9a-f-]{36}\.(jpg|png|webp|heic)$/)).max(6).optional(),
         returnMethod: z.enum(['POST', 'IN_PERSON']),
         postService,
         cashRefundMethod: z.enum(['CARD_TRANSFER', 'CASH']).nullish(),

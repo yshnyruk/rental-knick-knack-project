@@ -581,7 +581,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const saved: string[] = [];
     for await (const file of req.files()) {
       if (count + saved.length >= MAX_PHOTOS) throw conflict('too_many_photos', 'Не більше 6 фото');
-      const path = await savePhoto(file.filename, await file.toBuffer());
+      const path = await savePhoto(await file.toBuffer());
       await prisma.photo.create({ data: { ...owner, path, sortOrder: count + saved.length } });
       saved.push(path);
     }
