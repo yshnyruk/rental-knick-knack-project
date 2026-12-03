@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Navigate, Outlet } from 'react-router-dom';
 import { Icon, type IconName } from '../components/Icon';
 import { useMe } from '../api/hooks';
 
@@ -29,6 +29,9 @@ export function CustomerTabBar() {
 
 /** Screens with the tab bar. Screens with their own action bar render without it. */
 export function WithTabs() {
+  const me = useMe();
+  // The signed-in owner goes straight to the admin from the main screens (/, /items, /mine, /profile).
+  if (me.data?.role === 'OWNER') return <Navigate to="/admin" replace />;
   return (
     <>
       <Outlet />
