@@ -24,7 +24,7 @@ GitHub Actions: test → build images → push to GHCR → ssh deploy.sh <sha>
 
 ## First-time setup
 
-1. **VPS**: Ubuntu 24.04 with 2 GB RAM. Point the domain's DNS A record at it.
+1. **VPS**: Ubuntu 24.04 with 2 GB RAM. Point the domain's DNS A record at it, and `www` too (A record or CNAME to the domain): Caddy redirects `www` to the bare domain.
 2. Make a deploy key on your machine: `ssh-keygen -t ed25519 -f nazva_deploy -N ""`
 3. On the VPS, as root: `bash bootstrap-vps.sh "$(cat nazva_deploy.pub)"`
 4. On the VPS, as `deploy`: copy `.env.production.example` to `/opt/nazva/.env`, fill it in, then run `chmod 600 /opt/nazva/.env`.
