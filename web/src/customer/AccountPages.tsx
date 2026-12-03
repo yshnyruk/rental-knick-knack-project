@@ -177,16 +177,27 @@ export function SignInForm({ as, onDone }: { as: 'customer' | 'owner'; onDone: (
     return () => clearInterval(t);
   }, [sent]);
 
-  const send = async () => {
+  // `resend` keeps the user on the code step: errors show under the code field, and a 429 restarts the countdown.
+  const send = async (resend = false) => {
     setBusy(true);
     setError(null);
     try {
       const r = await api.post<{ resendInMs: number; devCode?: string }>('/auth/code', { email, as });
       setSent(true);
+      setCode('');
       setDevCode(r.devCode ?? null);
       setResendAt(Date.now() + r.resendInMs);
+      if (resend) toast('Надіслали новий код');
     } catch (e) {
-      if (e instanceof ApiError) setError({ field: e.field ?? 'email', message: e.message });
+      if (!(e instanceof ApiError)) return;
+      const retryInMs = Number(e.details?.retryInMs) || 0;
+      if (retryInMs > 0) setResendAt(Date.now() + retryInMs);
+      // A code went out moments ago (e.g. the page was reloaded): go straight to entering it.
+      if (!resend && e.code === 'too_soon') {
+        setSent(true);
+        return;
+      }
+      setError({ field: resend ? 'code' : e.field ?? 'email', message: e.message });
     } finally {
       setBusy(false);
     }
@@ -213,17 +224,26 @@ export function SignInForm({ as, onDone }: { as: 'customer' | 'owner'; onDone: (
       </Field>
       {sent && (
         <Field label="Код із листа" id="si-code" error={error?.field === 'code' ? error.message : null}
-          hint={<>Надіслали на {email}. Немає листа — перевірте «Спам» · {left > 0 ? `надіслати ще раз через 0:${String(left).padStart(2, '0')}` : <button className="n-btn n-btn--ghost n-btn--sm" style={{ height: 'auto', padding: 0 }} onClick={send}>Надіслати ще раз</button>}</>}>
+          hint={<>Надіслали на {email}. Немає листа — перевірте «Спам».</>}>
           <TextInput id="si-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(x) => setCode(x.replace(/\D/g, ''))} error={error?.field === 'code'} autoFocus />
         </Field>
       )}
+      {sent && (
+        // Outside the field hint, which is hidden while the code field shows an error ("Код застарів…").
+        <div className="resend" aria-live="polite">
+          <span className="n-field__hint">Не прийшов код?</span>
+          {left > 0
+            ? <span className="n-meta">Надіслати ще раз через {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>
+            : <button type="button" className="resend__btn" disabled={busy} onClick={() => send(true)}>Надіслати ще раз</button>}
+        </div>
+      )}
       {devCode && <div className="note note--warn"><Icon name="info" sm /><span>Тестовий режим: код {devCode}. Повідомлення також видно на сторінці /dev.</span></div>}
       {!sent ? (
-        <button className="n-btn n-btn--primary n-btn--block" disabled={busy || !/^\S+@\S+\.\S+$/.test(email.trim())} onClick={send}>Отримати код</button>
+        <button className="n-btn n-btn--primary n-btn--block" disabled={busy || !/^\S+@\S+\.\S+$/.test(email.trim())} onClick={() => send()}>Отримати код</button>
       ) : (
         <>
           <button className="n-btn n-btn--primary n-btn--block" disabled={busy || code.length !== 6} onClick={verify}>Увійти</button>
-          <button className="n-btn n-btn--ghost" onClick={() => { setSent(false); setCode(''); setDevCode(null); }}>Змінити email</button>
+          <button className="n-btn n-btn--ghost" onClick={() => { setSent(false); setCode(''); setDevCode(null); setError(null); }}>Змінити email</button>
         </>
       )}
     </div>
