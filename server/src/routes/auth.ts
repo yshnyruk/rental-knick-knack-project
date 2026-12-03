@@ -10,13 +10,13 @@ export async function authRoutes(app: FastifyInstance) {
   const as = z.enum(['customer', 'owner']).default('customer');
 
   app.post('/auth/code', async (req) => {
-    const b = z.object({ phone: z.string(), as }).parse(req.body);
-    return requestCode(b.phone, b.as);
+    const b = z.object({ email: z.string(), as }).parse(req.body);
+    return requestCode(b.email, b.as);
   });
 
   app.post('/auth/verify', async (req, reply) => {
-    const b = z.object({ phone: z.string(), code: z.string(), as }).parse(req.body);
-    const { token, role } = await verifyCode(b.phone, b.code, b.as);
+    const b = z.object({ email: z.string(), code: z.string(), as }).parse(req.body);
+    const { token, role } = await verifyCode(b.email, b.code, b.as);
     reply.setCookie(SESSION_COOKIE, token, {
       path: '/',
       httpOnly: true,
@@ -41,11 +41,12 @@ export async function authRoutes(app: FastifyInstance) {
     return { role: 'CUSTOMER', customer: c && { name: c.name, phone: c.phone, email: c.email } };
   });
 
+  // The email is the sign-in address and stays as is; name and phone are editable.
   app.put('/me', { preHandler: requireCustomer }, async (req) => {
-    const b = z.object({ name: z.string(), email: z.string().nullish() }).parse(req.body);
+    const b = z.object({ name: z.string(), phone: z.string() }).parse(req.body);
     const me = await prisma.customer.findUniqueOrThrow({ where: { id: req.session!.customerId! } });
-    const v = validateCustomer({ name: b.name, phone: me.phone, email: b.email });
-    const c = await prisma.customer.update({ where: { id: me.id }, data: { name: v.name, email: v.email } });
+    const v = validateCustomer({ name: b.name, phone: b.phone, email: me.email });
+    const c = await prisma.customer.update({ where: { id: me.id }, data: { name: v.name, phone: v.phone } });
     return { name: c.name, phone: c.phone, email: c.email };
   });
 }

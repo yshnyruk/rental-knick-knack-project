@@ -3,7 +3,7 @@ import { config } from '../config.js';
 
 export const randomToken = (bytes = 24) => randomBytes(bytes).toString('base64url');
 export const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
-export const otpCode = () => String(randomInt(0, 10000)).padStart(4, '0');
+export const otpCode = () => String(randomInt(0, 1_000_000)).padStart(6, '0');
 
 export function safeEqual(a: string, b: string): boolean {
   const ab = Buffer.from(a);

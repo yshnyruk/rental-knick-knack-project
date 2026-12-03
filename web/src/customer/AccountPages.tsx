@@ -159,11 +159,11 @@ export function MinePage() {
   );
 }
 
-/** Phone + one-time code sign-in, shared by C-20 and O-01. */
+/** Email + one-time code sign-in, shared by C-20 and O-01 (email instead of Viber/SMS: free to send). */
 export function SignInForm({ as, onDone }: { as: 'customer' | 'owner'; onDone: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
-  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
   const [devCode, setDevCode] = useState<string | null>(null);
@@ -181,12 +181,12 @@ export function SignInForm({ as, onDone }: { as: 'customer' | 'owner'; onDone: (
     setBusy(true);
     setError(null);
     try {
-      const r = await api.post<{ resendInMs: number; devCode?: string }>('/auth/code', { phone, as });
+      const r = await api.post<{ resendInMs: number; devCode?: string }>('/auth/code', { email, as });
       setSent(true);
       setDevCode(r.devCode ?? null);
       setResendAt(Date.now() + r.resendInMs);
     } catch (e) {
-      if (e instanceof ApiError) setError({ field: e.field ?? 'phone', message: e.message });
+      if (e instanceof ApiError) setError({ field: e.field ?? 'email', message: e.message });
     } finally {
       setBusy(false);
     }
@@ -195,7 +195,7 @@ export function SignInForm({ as, onDone }: { as: 'customer' | 'owner'; onDone: (
     setBusy(true);
     setError(null);
     try {
-      await api.post('/auth/verify', { phone, code, as });
+      await api.post('/auth/verify', { email, code, as });
       await qc.invalidateQueries({ queryKey: ['me'] });
       toast('Ви увійшли');
       onDone();
@@ -208,22 +208,22 @@ export function SignInForm({ as, onDone }: { as: 'customer' | 'owner'; onDone: (
   const left = Math.max(0, Math.ceil((resendAt - now) / 1000));
   return (
     <div className="stack">
-      <Field label="Телефон" id="si-phone" error={error?.field === 'phone' ? error.message : null}>
-        <TextInput id="si-phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="+380 XX XXX XX XX" value={phone} onChange={setPhone} error={error?.field === 'phone'} disabled={sent} />
+      <Field label="Email" id="si-email" error={error?.field === 'email' ? error.message : null}>
+        <TextInput id="si-email" type="email" inputMode="email" autoComplete="email" placeholder="name@example.com" value={email} onChange={setEmail} error={error?.field === 'email'} disabled={sent} />
       </Field>
       {sent && (
-        <Field label="Код із повідомлення" id="si-code" error={error?.field === 'code' ? error.message : null}
-          hint={<>Надіслали у Viber/SMS · {left > 0 ? `надіслати ще раз через 0:${String(left).padStart(2, '0')}` : <button className="n-btn n-btn--ghost n-btn--sm" style={{ height: 'auto', padding: 0 }} onClick={send}>Надіслати ще раз</button>}</>}>
-          <TextInput id="si-code" inputMode="numeric" autoComplete="one-time-code" maxLength={4} value={code} onChange={(x) => setCode(x.replace(/\D/g, ''))} error={error?.field === 'code'} autoFocus />
+        <Field label="Код із листа" id="si-code" error={error?.field === 'code' ? error.message : null}
+          hint={<>Надіслали на {email}. Немає листа — перевірте «Спам» · {left > 0 ? `надіслати ще раз через 0:${String(left).padStart(2, '0')}` : <button className="n-btn n-btn--ghost n-btn--sm" style={{ height: 'auto', padding: 0 }} onClick={send}>Надіслати ще раз</button>}</>}>
+          <TextInput id="si-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(x) => setCode(x.replace(/\D/g, ''))} error={error?.field === 'code'} autoFocus />
         </Field>
       )}
       {devCode && <div className="note note--warn"><Icon name="info" sm /><span>Тестовий режим: код {devCode}. Повідомлення також видно на сторінці /dev.</span></div>}
       {!sent ? (
-        <button className="n-btn n-btn--primary n-btn--block" disabled={busy || phone.replace(/\D/g, '').length < 10} onClick={send}>Отримати код</button>
+        <button className="n-btn n-btn--primary n-btn--block" disabled={busy || !/^\S+@\S+\.\S+$/.test(email.trim())} onClick={send}>Отримати код</button>
       ) : (
         <>
-          <button className="n-btn n-btn--primary n-btn--block" disabled={busy || code.length !== 4} onClick={verify}>Увійти</button>
-          <button className="n-btn n-btn--ghost" onClick={() => { setSent(false); setCode(''); setDevCode(null); }}>Змінити номер</button>
+          <button className="n-btn n-btn--primary n-btn--block" disabled={busy || code.length !== 6} onClick={verify}>Увійти</button>
+          <button className="n-btn n-btn--ghost" onClick={() => { setSent(false); setCode(''); setDevCode(null); }}>Змінити email</button>
         </>
       )}
     </div>
@@ -238,9 +238,9 @@ export function ProfilePage() {
   const qc = useQueryClient();
   const { run, busy } = useAction();
   const [contactOpen, setContactOpen] = useState(false);
-  const [form, setForm] = useState({ name: '', email: '' });
+  const [form, setForm] = useState({ name: '', phone: '' });
   useEffect(() => {
-    if (me.data?.customer) setForm({ name: me.data.customer.name, email: me.data.customer.email ?? '' });
+    if (me.data?.customer) setForm({ name: me.data.customer.name, phone: me.data.customer.phone });
   }, [me.data]);
   if (me.isLoading) return <Loading />;
 
@@ -251,7 +251,7 @@ export function ProfilePage() {
         <section className="pad" style={{ marginTop: 20 }}>
           <span className="n-label">Вхід</span>
           <h1 className="h-hero" style={{ marginTop: 8 }}>Увійти</h1>
-          <p className="h-hero-i" style={{ fontSize: 22, lineHeight: '28px' }}>за номером телефону</p>
+          <p className="h-hero-i" style={{ fontSize: 22, lineHeight: '28px' }}>за email</p>
         </section>
         <section className="pad sec"><SignInForm as="customer" onDone={() => nav(sp.get('next') ?? '/mine')} /></section>
         <section className="pad sec stack">
@@ -271,10 +271,10 @@ export function ProfilePage() {
       </section>
       <section className="pad sec stack">
         <Field label="Ім'я" id="p-name"><TextInput id="p-name" value={form.name} onChange={(name) => setForm({ ...form, name })} autoComplete="name" /></Field>
-        <Field label="Телефон" id="p-phone" hint="Номер для входу змінити не можна"><TextInput id="p-phone" value={me.data.customer!.phone} onChange={() => {}} disabled /></Field>
-        <Field label="Email" optional id="p-email"><TextInput id="p-email" type="email" value={form.email} onChange={(email) => setForm({ ...form, email })} placeholder="name@example.com" /></Field>
+        <Field label="Телефон" id="p-phone"><TextInput id="p-phone" type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={(phone) => setForm({ ...form, phone })} placeholder="+380 XX XXX XX XX" /></Field>
+        <Field label="Email" id="p-email" hint="Пошту для входу змінити не можна"><TextInput id="p-email" value={me.data.customer!.email ?? ''} onChange={() => {}} disabled /></Field>
         <button className="n-btn n-btn--primary n-btn--block" disabled={busy} onClick={async () => {
-          if (await run(() => api.put('/me', { name: form.name, email: form.email || null }), 'Збережено')) qc.invalidateQueries({ queryKey: ['me'] });
+          if (await run(() => api.put('/me', { name: form.name, phone: form.phone }), 'Збережено')) qc.invalidateQueries({ queryKey: ['me'] });
         }}>Зберегти</button>
       </section>
       <section className="pad sec stack">

@@ -35,7 +35,7 @@ export function TodayPage() {
   return (
     <main className="app">
       <header className="n-topbar n-glass">
-        <span className="n-wordmark">НАЗВА</span>
+        <span className="n-wordmark">Evvv</span>
         <Link className="n-btn n-btn--primary n-btn--sm" to="/admin/bookings/new"><Icon name="plus" sm />Бронювання</Link>
       </header>
       <section className="pad" style={{ marginTop: 20 }}>

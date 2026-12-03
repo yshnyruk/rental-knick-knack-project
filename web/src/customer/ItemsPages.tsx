@@ -62,7 +62,7 @@ export function ItemsPage() {
     <main className="app app--wide" style={{ position: 'relative' }}>
       <div className="fx" aria-hidden="true" />
       <header className="n-topbar n-glass" style={{ position: 'relative' }}>
-        <span className="n-wordmark">НАЗВА</span>
+        <span className="n-wordmark">Evvv</span>
         <CartButton />
       </header>
       <section className="pad" style={{ position: 'relative', marginTop: 28 }}>
@@ -177,7 +177,7 @@ export function ItemPage() {
           {photos.map((p, k) => <Photo key={p.id} src={p.url || null} alt={`${i.name}, фото ${k + 1}`} alt2={k % 2 === 0} />)}
         </div>
         <div style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 }}>
-          <TopBar back={true} title={<span className="n-wordmark" style={{ fontSize: 18 }}>НАЗВА</span>} right={<CartButton />} />
+          <TopBar back={true} title={<span className="n-wordmark" style={{ fontSize: 18 }}>Evvv</span>} right={<CartButton />} />
         </div>
         {photos.length > 1 && <span className="n-badge n-glass" style={{ right: 16, bottom: 20 }}>{slide + 1} / {photos.length}</span>}
       </div>

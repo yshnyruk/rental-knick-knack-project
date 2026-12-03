@@ -6,13 +6,13 @@
  * - safe-area insets for phones with a home indicator;
  * - fixed-width blocks (.n-cal, .n-count, .n-empty: 358px) become 100%.
  */
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; overflow-x: clip; }
 body { min-height: 100dvh; background: linear-gradient(180deg, var(--cream) 0%, var(--blush) 100%) fixed; }
 a { color: var(--burgundy); }
 button { font-family: inherit; }
 img { display: block; max-width: 100%; }
 
-.app { max-width: 560px; margin: 0 auto; min-height: 100dvh; position: relative; padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+.app { max-width: 560px; margin: 0 auto; min-height: 100dvh; position: relative; display: flow-root; /* keep the top bar margin inside, so .fx starts at the window top */ padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
 .app--wide { max-width: 1100px; }
 .app--bar { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
 
@@ -31,6 +31,10 @@ img { display: block; max-width: 100%; }
 @keyframes rise { from { transform: translateY(24px); opacity: .6; } }
 @media (prefers-reduced-motion: reduce) { .sheet-root .n-scrim, .sheet-root .n-sheet { animation: none; } }
 
+/* Tile text column may shrink, so the one-line description ends in "…" instead of
+   pushing past the card edge (wide 2x1 tiles: the photo takes half the row). */
+.n-tile__body { min-width: 0; }
+
 /* bento: more columns on larger screens */
 @media (min-width: 720px) {
   .app--wide .n-bento { grid-template-columns: repeat(4, 1fr); }
@@ -39,8 +43,11 @@ img { display: block; max-width: 100%; }
 /* hero sparkle (C-01, C-11) */
 .fx { position: absolute; left: 0; right: 0; top: 0; height: 330px; pointer-events: none;
   background: radial-gradient(circle at 82% 14%, rgba(255,231,196,.9) 0 5px, transparent 6px), radial-gradient(circle at 92% 30%, rgba(255,231,196,.6) 0 11px, transparent 12px), radial-gradient(circle at 70% 36%, rgba(255,231,196,.5) 0 3px, transparent 4px), radial-gradient(circle at 12% 8%, rgba(255,231,196,.7) 0 4px, transparent 5px), radial-gradient(120% 90% at 90% 0%, rgba(138,21,56,.10), transparent 60%); }
+/* Wider than a phone, the column no longer fills the window: let the glow bleed to the window
+   edges instead of stopping in a hard line at the column's side. */
+@media (min-width: 600px) { .fx { left: calc(50% - 50vw); right: calc(50% - 50vw); } }
 
-.hscroll { overflow-x: auto; scrollbar-width: none; padding-bottom: 6px; }
+.hscroll { overflow-x: auto; scrollbar-width: none; padding-top: 4px; padding-bottom: 30px; margin-bottom: -24px; } /* room for the glass chips' shadow, which overflow would otherwise clip to a hard edge */
 .hscroll::-webkit-scrollbar { display: none; }
 
 .link-reset { text-decoration: none; color: inherit; }

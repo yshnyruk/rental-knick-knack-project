@@ -48,6 +48,7 @@ const SUBJECTS: Record<string, string> = {
   'MT-06': 'Запит на повернення',
   'MT-07': 'Пізня оплата повернута',
   'MT-08': 'Не вдалося повернути кошти',
+  OTP: 'Код для входу',
 };
 
 /**
@@ -56,7 +57,7 @@ const SUBJECTS: Record<string, string> = {
  */
 export interface PendingMessage {
   template: string;
-  phone: string;
+  phone?: string | null; // empty = email only (sign-in codes)
   email?: string | null;
   text: string;
   toOwner?: boolean;
@@ -83,11 +84,18 @@ export class Outbox {
   }
 }
 
+/** Sends right away and throws on failure: for sign-in codes, where the person waits for the message. */
+export async function sendNow(m: PendingMessage, db: Db = prisma) {
+  await deliver(db, m);
+}
+
 async function deliver(db: Db, m: PendingMessage) {
-  const r = await viberSms.send(m.phone, m.text);
-  await db.message.create({
-    data: { template: m.template, channel: r.channel, recipient: m.phone, body: m.text, toOwner: !!m.toOwner, providerRef: r.providerRef },
-  });
+  if (m.phone) {
+    const r = await viberSms.send(m.phone, m.text);
+    await db.message.create({
+      data: { template: m.template, channel: r.channel, recipient: m.phone, body: m.text, toOwner: !!m.toOwner, providerRef: r.providerRef },
+    });
+  }
   if (m.email) {
     const subject = SUBJECTS[m.template] ?? 'Повідомлення';
     const e = await email.send(m.email, subject, m.text);

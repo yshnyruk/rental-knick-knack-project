@@ -7,8 +7,8 @@ function req(name: string, fallback?: string): string {
 export const config = {
   port: Number(process.env.PORT ?? 3100),
   publicUrl: req('PUBLIC_URL', 'http://localhost:5173').replace(/\/$/, ''),
-  ownerPhone: req('OWNER_PHONE', '+380500000000'),
-  ownerEmail: process.env.OWNER_EMAIL ?? '',
+  ownerPhone: req('OWNER_PHONE', '+380500000000'), // owner notifications by Viber/SMS
+  ownerEmail: req('OWNER_EMAIL', 'owner@example.com').trim().toLowerCase(), // owner sign-in + email copies
   cardKeyHex: req('CARD_ENCRYPTION_KEY', '0'.repeat(64)),
   paymentProvider: process.env.PAYMENT_PROVIDER ?? 'mock-liqpay',
   messagingProvider: process.env.MESSAGING_PROVIDER ?? 'mock-turbosms',
@@ -48,6 +48,8 @@ function need(when: boolean, names: string[]) {
 need(config.paymentProvider === 'liqpay', ['LIQPAY_PUBLIC_KEY', 'LIQPAY_PRIVATE_KEY']);
 need(config.messagingProvider === 'turbosms', ['TURBOSMS_TOKEN', 'TURBOSMS_SMS_SENDER']);
 need(config.emailProvider === 'smtp', ['SMTP_HOST', 'SMTP_FROM']);
+// The owner signs in with a code sent to OWNER_EMAIL: production must name a real mailbox.
+need(config.isProd, ['OWNER_EMAIL']);
 
 // Dev conveniences must never reach production: fail at startup instead.
 if (config.isProd) {
