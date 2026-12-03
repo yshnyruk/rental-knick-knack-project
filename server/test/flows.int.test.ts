@@ -366,12 +366,17 @@ describe('access', () => {
       branch: 'Відділення №12',
       customer: { name: 'Олена', phone: '0671234567', email: 'o@example.com' },
     });
-    const upload = (url: string) =>
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10]);
+    const upload = (url: string, body = jpeg, name = 'a.jpg') =>
       app.inject({
         method: 'POST',
         url: `/api${url}`,
         headers: { 'content-type': 'multipart/form-data; boundary=X' },
-        payload: '--X\r\nContent-Disposition: form-data; name="file"; filename="a.jpg"\r\nContent-Type: image/jpeg\r\n\r\nxx\r\n--X--\r\n',
+        payload: Buffer.concat([
+          Buffer.from(`--X\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\nContent-Type: image/jpeg\r\n\r\n`),
+          body,
+          Buffer.from('\r\n--X--\r\n'),
+        ]),
       });
     expect((await upload('/return-photos')).statusCode).toBe(404); // old open route is gone
     expect((await upload('/orders/nope/return-photos')).statusCode).toBe(404);
@@ -379,8 +384,14 @@ describe('access', () => {
     await pay(o.body.paymentId);
     const ok = await upload(`/orders/${o.body.token}/return-photos`);
     expect(ok.statusCode).toBe(200);
-    expect(ok.json().path).toMatch(/^\/uploads\/.+\.jpg$/);
-    for (let i = 1; i < 20; i++) await upload(`/orders/${o.body.token}/return-photos`);
+    expect(ok.json().path).toMatch(/^\/uploads\/returns\/.+\.jpg$/);
+    // The name and Content-Type don't count: an HTML page called .jpg is refused
+    const fake = await upload(`/orders/${o.body.token}/return-photos`, Buffer.from('<script>alert(1)</script>'), 'x.jpg');
+    expect(fake.statusCode).toBe(400);
+    // A PNG sent as "photo.jpg" is stored as .png
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]);
+    expect((await upload(`/orders/${o.body.token}/return-photos`, png, 'photo.jpg')).json().path).toMatch(/\.png$/);
+    for (let i = 3; i < 20; i++) await upload(`/orders/${o.body.token}/return-photos`);
     expect((await upload(`/orders/${o.body.token}/return-photos`)).statusCode).toBe(429);
   });
 

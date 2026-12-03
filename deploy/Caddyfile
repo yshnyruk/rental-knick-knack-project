@@ -23,6 +23,13 @@
 		reverse_proxy api:3100
 	}
 
+	# Customers' return photos: only the customer and the owner should see them, so no shared caching or indexing
+	handle /uploads/returns/* {
+		header Cache-Control "private, no-store"
+		header X-Robots-Tag "noindex, nofollow"
+		reverse_proxy api:3100
+	}
+
 	handle /uploads/* {
 		header Cache-Control "public, max-age=86400"
 		reverse_proxy api:3100
