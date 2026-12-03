@@ -1,4 +1,4 @@
-# НАЗВА — costume rental & knick-knacks
+# Evvv — costume rental & knick-knacks
 
 Mobile-first website for a one-person shop: customers book children's costumes for a day and order handmade knick-knacks; the owner manages everything from a phone-first admin.
 

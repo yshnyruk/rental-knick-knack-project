@@ -174,7 +174,7 @@ model Photo {
 // E-08 — single row with id = 1
 model Settings {
   id             Int    @id @default(1)
-  shopName       String @default("НАЗВА")
+  shopName       String @default("Evvv")
   costumePrice   Int // kopecks
   bookingFee     Int
   deposit        Int

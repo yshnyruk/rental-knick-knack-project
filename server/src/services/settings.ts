@@ -8,7 +8,7 @@ import { uah } from '../lib/money.js';
  */
 export const DEFAULT_SETTINGS: Prisma.SettingsCreateInput = {
   id: 1,
-  shopName: 'НАЗВА',
+  shopName: 'Evvv',
   costumePrice: uah(900),
   bookingFee: uah(150),
   deposit: uah(1000),

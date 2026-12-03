@@ -84,4 +84,4 @@ npm run typecheck            # server + web
 - Nova Post API, and the branch/city lookup from the post service API.
 - The LiqPay and TurboSMS adapters are unit-tested against their documented wire formats, but not yet against live accounts (sandbox keys and a token are needed).
 - Photo storage beyond local disk; image resizing.
-- Business name ("НАЗВА"), address and contacts are placeholders, editable in O-16.
+- Business name is "Evvv" (was the placeholder "НАЗВА"; the design CSS file keeps the name nazva.css). Address and contacts are placeholders, editable in O-16.

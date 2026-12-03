@@ -32,7 +32,7 @@ export function TopBar({ title, back, right, wordmark }: { title?: ReactNode; ba
         </button>
       ) : wordmark ? (
         <Link to="/" className="n-wordmark link-reset" style={{ color: 'var(--burgundy)' }}>
-          НАЗВА
+          Evvv
         </Link>
       ) : (
         <span style={{ width: 44 }} />

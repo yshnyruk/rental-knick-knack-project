@@ -53,7 +53,7 @@ export function CostumePage() {
           ))}
         </div>
         <div style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 }}>
-          <TopBar back={true} title={<span className="n-wordmark" style={{ fontSize: 18 }}>НАЗВА</span>} />
+          <TopBar back={true} title={<span className="n-wordmark" style={{ fontSize: 18 }}>Evvv</span>} />
         </div>
         {photos.length > 1 && (
           <>

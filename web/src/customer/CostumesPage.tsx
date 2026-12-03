@@ -136,7 +136,7 @@ export function TopBarWithBasket() {
   const nav = useNavigate();
   return (
     <header className="n-topbar n-glass" style={{ position: 'relative' }}>
-      <span className="n-wordmark">НАЗВА</span>
+      <span className="n-wordmark">Evvv</span>
       <button className="n-btn n-btn--ghost n-btn--icon" aria-label={`Бронювання: ${b.costumeIds.length}`} style={{ position: 'relative' }} onClick={() => nav('/basket')}>
         <Icon name="hanger" />
         {b.costumeIds.length > 0 && (

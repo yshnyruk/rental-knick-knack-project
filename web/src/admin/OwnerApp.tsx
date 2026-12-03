@@ -50,7 +50,7 @@ function SignIn() {
   return (
     <main className="app">
       <section className="pad center stack" style={{ marginTop: 96, alignItems: 'center' }}>
-        <span className="n-wordmark">НАЗВА</span>
+        <span className="n-wordmark">Evvv</span>
         <h1 className="h1">Кабінет власниці</h1>
       </section>
       <section className="pad sec"><SignInForm as="owner" onDone={() => nav('/admin')} /></section>
