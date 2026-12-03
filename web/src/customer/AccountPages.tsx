@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, qs } from '../api/client';
 import { useMe, type Costume, type Item } from '../api/hooks';
@@ -160,7 +160,7 @@ export function MinePage() {
 }
 
 /** Email + one-time code sign-in, shared by C-20 and O-01. */
-export function SignInForm({ as, onDone }: { as: 'customer' | 'owner'; onDone: () => void }) {
+export function SignInForm({ as, onDone }: { as: 'customer' | 'owner'; onDone: (role: 'OWNER' | 'CUSTOMER') => void }) {
   const qc = useQueryClient();
   const toast = useToast();
   const [email, setEmail] = useState('');
@@ -195,10 +195,10 @@ export function SignInForm({ as, onDone }: { as: 'customer' | 'owner'; onDone: (
     setBusy(true);
     setError(null);
     try {
-      await api.post('/auth/verify', { email, code, as });
+      const r = await api.post<{ role: 'OWNER' | 'CUSTOMER' }>('/auth/verify', { email, code, as });
       await qc.invalidateQueries({ queryKey: ['me'] });
       toast('Ви увійшли');
-      onDone();
+      onDone(r.role);
     } catch (e) {
       if (e instanceof ApiError) setError({ field: 'code', message: e.message });
     } finally {
@@ -243,6 +243,8 @@ export function ProfilePage() {
     if (me.data?.customer) setForm({ name: me.data.customer.name, phone: me.data.customer.phone });
   }, [me.data]);
   if (me.isLoading) return <Loading />;
+  // The owner signed in on the main site goes to the admin.
+  if (me.data?.role === 'OWNER') return <Navigate to="/admin" replace />;
 
   if (me.data?.role !== 'CUSTOMER') {
     return (
@@ -253,7 +255,7 @@ export function ProfilePage() {
           <h1 className="h-hero" style={{ marginTop: 8 }}>Увійти</h1>
           <p className="h-hero-i" style={{ fontSize: 22, lineHeight: '28px' }}>за email</p>
         </section>
-        <section className="pad sec"><SignInForm as="customer" onDone={() => nav(sp.get('next') ?? '/mine')} /></section>
+        <section className="pad sec"><SignInForm as="customer" onDone={(role) => nav(role === 'OWNER' ? '/admin' : sp.get('next') ?? '/mine')} /></section>
         <section className="pad sec stack">
           <p className="n-meta center">Бронювати й замовляти можна і без акаунта — як гість.</p>
           <button className="n-btn n-btn--ghost" onClick={() => setContactOpen(true)}><Icon name="chat" sm /> Зв'язатися з нами</button>

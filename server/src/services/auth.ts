@@ -51,9 +51,12 @@ export async function verifyCode(rawEmail: string, code: string, as: 'customer' 
 
   let role: Role = 'CUSTOMER';
   let customerId: string | null = null;
-  if (as === 'owner') {
-    if (email !== config.ownerEmail) throw new AppError(403, 'not_owner', NOT_OWNER, { field: 'email' });
+  // OWNER_EMAIL always gets the owner session, even from the customer sign-in (C-20), so the
+  // owner can sign in on the main site and land in the admin.
+  if (email === config.ownerEmail) {
     role = 'OWNER';
+  } else if (as === 'owner') {
+    throw new AppError(403, 'not_owner', NOT_OWNER, { field: 'email' });
   } else {
     customerId = (await accountFor(email)).id;
   }

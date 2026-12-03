@@ -55,6 +55,11 @@ img { display: block; max-width: 100%; }
 .between { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .stack { display: flex; flex-direction: column; gap: var(--space-3); }
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+/* Inputs in a row (ranges, "input + button") must shrink instead of pushing the page sideways on phones. */
+.row > .n-input { flex: 1 1 0; min-width: 0; }
+.row > .n-btn { flex-shrink: 0; }
+/* Form pairs that get too cramped on phones: one column, side by side only when there is room. */
+@media (max-width: 400px) { .grid2--stack { grid-template-columns: minmax(0, 1fr); } }
 .muted { color: var(--rose-ink); }
 .center { text-align: center; }
 .mt-2 { margin-top: var(--space-2); } .mt-3 { margin-top: var(--space-3); } .mt-4 { margin-top: var(--space-4); } .mt-6 { margin-top: var(--space-6); }
@@ -86,6 +91,10 @@ img { display: block; max-width: 100%; }
 /* toasts */
 .toasts { position: fixed; left: 0; right: 0; top: calc(12px + env(safe-area-inset-top)); z-index: 80; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
 .toasts .n-toast { pointer-events: auto; animation: rise .2s ease-out; max-width: calc(100% - 24px); }
+
+/* owner admin on phones: a page with its own action bar (editors, booking/order detail) replaces the tab bar,
+   as in the design (O-05, O-06, O-08, O-12…O-14); both are glass bars at the bottom and would show through each other. */
+@media (max-width: 959.98px) { .owner-shell:has(.n-actionbar) .n-tabbar { display: none; } }
 
 /* owner admin: sidebar on desktop */
 @media (min-width: 960px) {

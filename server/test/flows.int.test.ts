@@ -305,6 +305,14 @@ describe('access', () => {
     expect((await call('POST', '/auth/code', { email: 'someone@example.com', as: 'owner' })).status).toBe(403);
   });
 
+  it('the owner email signing in on the customer sign-in gets the owner session', async () => {
+    const code = await call('POST', '/auth/code', { email: config.ownerEmail, as: 'customer' });
+    const v = await call('POST', '/auth/verify', { email: config.ownerEmail, code: code.body.devCode, as: 'customer' });
+    expect(v.body.role).toBe('OWNER');
+    const cookie = String(v.headers['set-cookie']).split(';')[0];
+    expect((await call('GET', '/admin/today', undefined, cookie)).status).toBe(200);
+  });
+
   it('sends the sign-in code by email only, case-insensitively', async () => {
     const code = await call('POST', '/auth/code', { email: '  Owner@Example.COM ', as: 'owner' });
     expect(code.status).toBe(200);
