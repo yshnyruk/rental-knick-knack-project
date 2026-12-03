@@ -10,11 +10,15 @@ import { sendNow, T } from './messages.js';
  * Sign-in with a one-time code sent by email (C-20, O-01).
  * The owner signs in the same way with OWNER_EMAIL (FR-22: one sign-in).
  */
-const CODE_TTL_MS = 5 * 60 * 1000;
-const RESEND_MS = 45 * 1000;
-const MAX_ATTEMPTS = 5;
-// Each code allows 5 guesses; capping codes per address keeps guessing hopeless and inboxes unflooded.
-const MAX_CODES_PER_HOUR = 5;
+// Limits are relaxed for typos and slow mail, more so for the owner (OWNER_EMAIL), who signs in often.
+// Worst case for a guesser: codes/hour × guesses/code out of 1,000,000 six-digit codes, and every
+// code also lands in the real inbox, so a flood is noticed.
+const LIMITS = {
+  customer: { ttlMs: 10 * 60_000, resendMs: 30_000, guessesPerCode: 10, codesPerHour: 10 },
+  owner: { ttlMs: 15 * 60_000, resendMs: 15_000, guessesPerCode: 10, codesPerHour: 20 },
+};
+const limitsFor = (email: string) => (email === config.ownerEmail ? LIMITS.owner : LIMITS.customer);
+const HOUR_MS = 3600_000;
 export const SESSION_DAYS = 60;
 
 const NOT_OWNER = 'Ця адреса не має доступу до кабінету';
@@ -22,27 +26,39 @@ const NOT_OWNER = 'Ця адреса не має доступу до кабін�
 export async function requestCode(rawEmail: string, as: 'customer' | 'owner') {
   const email = normalizeEmail(rawEmail);
   if (as === 'owner' && email !== config.ownerEmail) throw new AppError(403, 'not_owner', NOT_OWNER, { field: 'email' });
+  const lim = limitsFor(email);
   const last = await prisma.otpCode.findFirst({ where: { email }, orderBy: { createdAt: 'desc' } });
-  if (last && Date.now() - last.createdAt.getTime() < RESEND_MS) {
-    throw new AppError(429, 'too_soon', 'Надіслати ще раз можна трохи пізніше', { retryInMs: RESEND_MS - (Date.now() - last.createdAt.getTime()) });
+  if (last && Date.now() - last.createdAt.getTime() < lim.resendMs) {
+    throw new AppError(429, 'too_soon', 'Надіслати ще раз можна трохи пізніше', { retryInMs: lim.resendMs - (Date.now() - last.createdAt.getTime()) });
   }
-  const lastHour = await prisma.otpCode.count({ where: { email, createdAt: { gt: new Date(Date.now() - 3600_000) } } });
-  if (lastHour >= MAX_CODES_PER_HOUR) throw new AppError(429, 'too_many', 'Забагато спроб. Спробуйте за годину.', { field: 'email' });
+  const recent = await prisma.otpCode.findMany({
+    where: { email, createdAt: { gt: new Date(Date.now() - HOUR_MS) } },
+    orderBy: { createdAt: 'desc' },
+    take: lim.codesPerHour,
+    select: { createdAt: true },
+  });
+  if (recent.length >= lim.codesPerHour) {
+    // The oldest of the last N codes leaves the window first: say exactly when a new code is allowed.
+    const retryInMs = recent[recent.length - 1].createdAt.getTime() + HOUR_MS - Date.now();
+    const min = Math.max(1, Math.ceil(retryInMs / 60_000));
+    throw new AppError(429, 'too_many', `Забагато кодів. Спробуйте через ${min} хв.`, { field: 'email', retryInMs });
+  }
   const code = otpCode();
-  await prisma.otpCode.create({ data: { email, codeHash: sha256(`${email}:${code}`), expiresAt: new Date(Date.now() + CODE_TTL_MS) } });
+  await prisma.otpCode.create({ data: { email, codeHash: sha256(`${email}:${code}`), expiresAt: new Date(Date.now() + lim.ttlMs) } });
   try {
     await sendNow({ template: 'OTP', email, text: T.otp(code) });
   } catch (e) {
     console.error('sign-in code not sent', e);
     throw new AppError(502, 'send_failed', 'Не вдалося надіслати лист. Спробуйте ще раз за хвилину.', { field: 'email' });
   }
-  return { email, resendInMs: RESEND_MS, devCode: config.devShowOtp ? code : undefined };
+  return { email, resendInMs: lim.resendMs, devCode: config.devShowOtp ? code : undefined };
 }
 
 export async function verifyCode(rawEmail: string, code: string, as: 'customer' | 'owner') {
   const email = normalizeEmail(rawEmail);
   const otp = await prisma.otpCode.findFirst({ where: { email, usedAt: null }, orderBy: { createdAt: 'desc' } });
-  if (!otp || otp.expiresAt < new Date() || otp.attempts >= MAX_ATTEMPTS) throw badRequest('Код застарів. Надішліть новий.', { field: 'code' });
+  if (!otp || otp.expiresAt < new Date()) throw badRequest('Код застарів. Надішліть новий.', { field: 'code' });
+  if (otp.attempts >= limitsFor(email).guessesPerCode) throw badRequest('Забагато невдалих спроб. Надішліть новий код.', { field: 'code' });
   if (otp.codeHash !== sha256(`${email}:${code.trim()}`)) {
     await prisma.otpCode.update({ where: { id: otp.id }, data: { attempts: { increment: 1 } } });
     throw badRequest('Невірний код', { field: 'code' });
@@ -83,6 +99,14 @@ export async function sessionFromToken(token: string | undefined): Promise<Sessi
   if (!token) return null;
   const s = await prisma.session.findUnique({ where: { id: sha256(token) } });
   if (!s || s.expiresAt < new Date()) return null;
+  // A customer session for OWNER_EMAIL (made before the owner could sign in on the main site,
+  // or before OWNER_EMAIL was set to this address) becomes the owner session.
+  if (s.role === 'CUSTOMER' && s.customerId) {
+    const c = await prisma.customer.findUnique({ where: { id: s.customerId }, select: { email: true } });
+    if (c?.email && normalizeEmail(c.email) === config.ownerEmail) {
+      return prisma.session.update({ where: { id: s.id }, data: { role: 'OWNER', customerId: null } });
+    }
+  }
   return s;
 }
 
