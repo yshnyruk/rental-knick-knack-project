@@ -9,6 +9,7 @@ import { config } from './config.js';
 import { prisma } from './db.js';
 import { AppError, forbidden, unauthorized } from './lib/errors.js';
 import { sessionFromToken } from './services/auth.js';
+import { redactTokens } from './lib/redact.js';
 import { publicRoutes } from './routes/public.js';
 import { customerRoutes } from './routes/customer.js';
 import { authRoutes } from './routes/auth.js';
@@ -26,7 +27,16 @@ export const SESSION_COOKIE = 'nazva_session';
 export async function buildApp() {
   // Trust one proxy hop: in production the API is reachable only through Caddy, which sets X-Forwarded-For,
   // so req.ip is the client's address (used by rate limits) and can't be spoofed with that header.
-  const app = Fastify({ logger: { level: config.isProd ? 'info' : 'warn' }, bodyLimit: 2 * 1024 * 1024, trustProxy: (_addr, hop) => hop < 1 });
+  const app = Fastify({
+    logger: {
+      level: config.isProd ? 'info' : 'warn',
+      serializers: {
+        req: (req) => ({ method: req.method, url: redactTokens(req.url), remoteAddress: req.ip }),
+      },
+    },
+    bodyLimit: 2 * 1024 * 1024,
+    trustProxy: (_addr, hop) => hop < 1,
+  });
 
   await app.register(cookie);
   // LiqPay posts its callback as an HTML form (data=…&signature=…).

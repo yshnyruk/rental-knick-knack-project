@@ -1,6 +1,17 @@
 import { expireBookingHolds, markNoShows } from '../services/bookings.js';
 import { cancelUncollectedPickups, expireOrderHolds, pollTracking } from '../services/orders.js';
 import { processDueRefunds } from '../services/refunds.js';
+import { prisma } from '../db.js';
+import { deleteOrphanPhotos } from '../integrations/storage/local.js';
+
+/** Every photo path a record points to; throws (and the cleanup skips) if the DB can't be read. */
+export async function referencedPhotoPaths(): Promise<Set<string>> {
+  const [photos, returns] = await Promise.all([
+    prisma.photo.findMany({ select: { path: true } }),
+    prisma.returnRequest.findMany({ select: { photoPaths: true } }),
+  ]);
+  return new Set([...photos.map((p) => p.path), ...returns.flatMap((r) => r.photoPaths)]);
+}
 
 /**
  * In-process scheduler. Every job is idempotent, so running it often (or twice) is safe.
@@ -24,8 +35,19 @@ export async function runAllJobs() {
   }
 }
 
+/**
+ * Live-scheduler-only jobs, not in runAllJobs(): integration tests call runAllJobs() against the
+ * test database while sharing the dev uploads folder, where a cleanup would delete dev photos.
+ */
+const SCHEDULED_ONLY: typeof JOBS = [
+  ['orphan photos', 6 * 3600_000, async () => {
+    const n = await deleteOrphanPhotos(await referencedPhotoPaths());
+    if (n) console.log(`deleted ${n} orphan photo(s)`);
+  }],
+];
+
 export function startJobs() {
-  for (const [name, every, fn] of JOBS) {
+  for (const [name, every, fn] of [...JOBS, ...SCHEDULED_ONLY]) {
     let running = false;
     const tick = async () => {
       if (running) return;

@@ -11,6 +11,10 @@
 		Referrer-Policy strict-origin-when-cross-origin
 		X-Frame-Options DENY
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		# Only our own scripts run. Styles allow inline (React style props, the design's SVG icons) and Google Fonts.
+		# blob: images are the admin's photo previews. Payment: the C-06 form posts to LiqPay, whose page
+		# redirects on to banks and wallets, so form-action allows any https target.
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; form-action 'self' https:; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
 		-Server
 	}
 
@@ -47,8 +51,16 @@
 		file_server
 	}
 
+	# Booking/order links (/b/<token>, /o/<token>, /api/payments/<id>) are access tokens: keep them out of the log.
+	# Tokens are 32 base64url characters; database IDs (cuid, 25) stay readable.
 	log {
 		output stdout
-		format json
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp "[A-Za-z0-9_-]{32,}" "***"
+				request>headers>Referer delete
+			}
+		}
 	}
 }

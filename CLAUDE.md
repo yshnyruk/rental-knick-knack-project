@@ -53,6 +53,7 @@ npm run typecheck            # server + web
 - Every change to bookings, orders and return requests writes `ChangeLog` (FR-49) via `services/history.ts`.
 - Double booking is prevented by the `CostumeDayLock` unique index (costumeId, date), not by checks in code. Release the lock on cancel, swap, expiry and no-show.
 - Stock is decremented with a conditional `updateMany` (no overselling).
+- Security headers and the CSP live in `deploy/Caddyfile`: a new external script, font, image or form target must be added there. Access tokens are masked in the API log (`lib/redact.ts`) and the Caddy log. Unreferenced photos older than 48 h are deleted every 6 h (live scheduler only, not `runAllJobs`).
 - Customer pages are reached by unguessable access tokens (`/b/:token`, `/o/:token`), which serve as the guest link. Admin routes require the OWNER session; the owner signs in with `OWNER_EMAIL` + one-time code.
 - New business rule → put the pure part in `src/domain/`, unit-test it, and cover the flow in `test/flows.int.test.ts`.
 
@@ -85,4 +86,5 @@ npm run typecheck            # server + web
 - Nova Post API, and the branch/city lookup from the post service API.
 - The LiqPay adapter is unit-tested against their documented wire formats, but not yet against live accounts (sandbox keys are needed).
 - Photo storage beyond local disk; image resizing.
+- Prisma 7: `npm audit` reports high findings in the Prisma 6 CLI's dependencies (`effect`, `deepmerge-ts`). Accepted: only the migration CLI uses them, never request handling.
 - Business name is "Evvv" (was the placeholder "НАЗВА"; the design CSS file keeps the name nazva.css). Address and contacts are placeholders, editable in O-16.

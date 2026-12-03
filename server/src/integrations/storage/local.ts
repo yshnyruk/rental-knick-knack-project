@@ -1,4 +1,4 @@
-import { mkdir, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, stat, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { config } from '../../config.js';
@@ -30,6 +30,33 @@ export async function savePhoto(data: Buffer, folder: '' | 'returns' = ''): Prom
   const name = `${randomUUID()}${ext}`;
   await writeFile(join(dir, name), data);
   return `/uploads/${folder ? `${folder}/` : ''}${name}`;
+}
+
+const OUR_FILE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|heic)$/;
+export const ORPHAN_AGE_MS = 48 * 3600_000;
+
+/**
+ * Deletes photos no record points to: return photos whose request was never sent, or a catalogue
+ * upload cut off midway. Only files savePhoto named (UUID.ext) and older than ORPHAN_AGE_MS, so a
+ * customer still filling in the return form keeps theirs. `referenced` must be the complete set of
+ * stored paths: if loading it fails, call nothing.
+ */
+export async function deleteOrphanPhotos(referenced: Set<string>, dir = config.uploadsDir, nowMs = Date.now()) {
+  let deleted = 0;
+  for (const folder of ['', 'returns'] as const) {
+    const names = await readdir(join(dir, folder)).catch(() => [] as string[]);
+    for (const name of names) {
+      if (!OUR_FILE.test(name)) continue;
+      const path = `/uploads/${folder ? `${folder}/` : ''}${name}`;
+      if (referenced.has(path)) continue;
+      const file = join(dir, folder, name);
+      const { mtimeMs } = await stat(file);
+      if (nowMs - mtimeMs < ORPHAN_AGE_MS) continue;
+      await unlink(file).catch(() => {});
+      deleted++;
+    }
+  }
+  return deleted;
 }
 
 export async function deletePhoto(path: string) {
