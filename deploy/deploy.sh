@@ -22,8 +22,20 @@ else
 fi
 
 sed -i.bak "s/^IMAGE_TAG=.*/IMAGE_TAG=$TAG/" .env && rm -f .env.bak
+# The shell already holds the old IMAGE_TAG from sourcing .env above, and compose
+# prefers the shell over .env: without this, every deploy ran the previous tag.
+export IMAGE_TAG="$TAG"
 docker compose pull api web
 docker compose up -d --remove-orphans
+
+# Fail rather than report success if the containers aren't running the requested images.
+for svc in api web; do
+  running="$(docker inspect --format '{{.Config.Image}}' "$(docker compose ps -q "$svc")")"
+  if [ "$running" != "$IMAGE_REPO/$svc:$TAG" ]; then
+    echo "$svc runs $running, expected $IMAGE_REPO/$svc:$TAG"
+    exit 1
+  fi
+done
 
 echo "Waiting for health..."
 for i in $(seq 1 30); do
