@@ -65,7 +65,7 @@ export function NewBookingPage() {
           <p className="n-meta">{names.join(', ')}</p>
           <div className="n-row-h" style={{ justifyContent: 'center' }}>
             {created.status === 'BOOKED' ? <span className="n-pill n-pill--success">Позначено як оплачене</span> : <span className="n-pill n-pill--warning">Очікує оплати · 20 хв</span>}
-            <span className="n-pill n-pill--neutral">MT-01 надіслано</span>
+            <span className="n-pill n-pill--neutral">{contact.email.trim() ? 'MT-01 надіслано на email' : 'Без email — повідомлення не надіслано'}</span>
           </div>
         </section>
         <section className="pad sec stack">
@@ -121,7 +121,7 @@ export function NewBookingPage() {
       {step === 3 && (
         <section className="pad sec">
           <h1 className="h2" style={{ marginBottom: 12 }}>Клієнт</h1>
-          <ContactFields value={contact} onChange={setContact} errors={errors} />
+          <ContactFields value={contact} onChange={setContact} errors={errors} emailOptional />
         </section>
       )}
 
@@ -142,7 +142,7 @@ export function NewBookingPage() {
         <div className="n-actionbar n-glass">
           {step === 1 && <button className="n-btn n-btn--primary n-btn--owner n-btn--block" disabled={!date} onClick={() => setStep(2)}>Далі{date ? ` · ${dayMonth(date)}` : ''}</button>}
           {step === 2 && <button className="n-btn n-btn--primary n-btn--owner n-btn--block" disabled={!picked.length} onClick={() => setStep(3)}>Далі · {picked.length} {picked.length === 1 ? 'костюм' : picked.length < 5 ? 'костюми' : 'костюмів'}</button>}
-          {step === 3 && <button className="n-btn n-btn--primary n-btn--owner n-btn--block" onClick={() => { const e = validateContact(contact); setErrors(e); if (!Object.keys(e).length) setStep(4); }}>Далі</button>}
+          {step === 3 && <button className="n-btn n-btn--primary n-btn--owner n-btn--block" onClick={() => { const e = validateContact(contact, false); setErrors(e); if (!Object.keys(e).length) setStep(4); }}>Далі</button>}
           {step === 4 && <button className="n-btn n-btn--primary n-btn--owner n-btn--block" disabled={busy} onClick={submit}>{markPaid ? 'Створити' : 'Створити й надіслати'}</button>}
         </div>
       </div>

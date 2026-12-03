@@ -11,17 +11,21 @@ import { useBasketCostumes } from './BasketPage';
 
 export type Errors = Partial<Record<'name' | 'phone' | 'email' | string, string>>;
 
-export function validateContact(c: { name: string; phone: string; email: string }): Errors {
+/** The website needs an email (the shop messages by email only); the owner's own booking form doesn't. */
+export function validateContact(c: { name: string; phone: string; email: string }, emailRequired = true): Errors {
   const e: Errors = {};
   if (!c.name.trim()) e.name = 'Введіть ім\'я';
   const digits = c.phone.replace(/\D/g, '');
   if (!/^(380\d{9}|0\d{9})$/.test(digits)) e.phone = 'Введіть номер у форматі +380 XX XXX XX XX';
-  if (c.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(c.email.trim())) e.email = 'Перевірте email — схоже, бракує частини адреси';
+  if (!c.email.trim()) {
+    if (emailRequired) e.email = 'Введіть email — на нього надішлемо посилання';
+  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(c.email.trim())) e.email = 'Перевірте email — схоже, бракує частини адреси';
   return e;
 }
 
 /** Contacts block shared by both checkouts (C-05, C-14). */
-export function ContactFields({ value, onChange, errors, emailLocked }: { value: { name: string; phone: string; email: string }; onChange: (v: { name: string; phone: string; email: string }) => void; errors: Errors; emailLocked?: boolean }) {
+export function ContactFields({ value, onChange, errors, emailLocked, emailOptional }: { value: { name: string; phone: string; email: string }; onChange: (v: { name: string; phone: string; email: string }) => void; errors: Errors; emailLocked?: boolean; emailOptional?: boolean }) {
+  const emailHint = emailLocked ? 'Пошта вашого акаунта' : emailOptional ? 'Без email клієнт не отримає повідомлень' : 'Сюди надішлемо посилання й підтвердження';
   return (
     <div className="stack">
       <Field label="Ім'я" id="c-name" error={errors.name}>
@@ -30,7 +34,7 @@ export function ContactFields({ value, onChange, errors, emailLocked }: { value:
       <Field label="Телефон" id="c-phone" error={errors.phone}>
         <TextInput id="c-phone" value={value.phone} onChange={(phone) => onChange({ ...value, phone })} error={!!errors.phone} type="tel" inputMode="tel" autoComplete="tel" placeholder="+380 XX XXX XX XX" />
       </Field>
-      <Field label="Email" optional={!emailLocked} id="c-email" error={errors.email} hint={emailLocked ? 'Пошта вашого акаунта' : undefined}>
+      <Field label="Email" optional={emailOptional} id="c-email" error={errors.email} hint={emailHint}>
         <TextInput id="c-email" value={value.email} onChange={(email) => onChange({ ...value, email })} error={!!errors.email} type="email" autoComplete="email" placeholder="name@example.com" disabled={emailLocked} />
       </Field>
     </div>
@@ -109,7 +113,7 @@ export function CheckoutPage() {
             <button onClick={() => nav('/profile?next=/checkout')}>Увійти</button>
             <button className="is-on" aria-selected="true">Продовжити як гість</button>
           </div>
-          <p className="n-meta mt-2">Посилання на бронювання надішлемо у Viber/SMS</p>
+          <p className="n-meta mt-2">Посилання на бронювання надішлемо на ваш email</p>
         </section>
       )}
 

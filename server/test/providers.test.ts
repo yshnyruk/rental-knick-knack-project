@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { decodeData, envelope, liqpayDate, sign, toResult, verify } from '../src/integrations/payments/liqpayProtocol.js';
 import { createLiqpay } from '../src/integrations/payments/liqpay.js';
-import { createTurboSms, sendPayload, turboPhone } from '../src/integrations/messaging/turbosms.js';
 
 const KEY = 'sandbox_private';
 
@@ -98,29 +97,3 @@ describe('LiqPay adapter', () => {
   });
 });
 
-describe('TurboSMS', () => {
-  it('uses 380… numbers and adds Viber only when a Viber sender is set', () => {
-    expect(turboPhone('+380671234567')).toBe('380671234567');
-    expect(sendPayload('+380671234567', 'hi', { sms: 'NAZVA' })).toEqual({ recipients: ['380671234567'], sms: { sender: 'NAZVA', text: 'hi' } });
-    expect(sendPayload('+380671234567', 'hi', { sms: 'NAZVA', viber: 'Nazva' })).toMatchObject({ viber: { sender: 'Nazva', text: 'hi' } });
-  });
-
-  it('sends with a Bearer token and returns the message id', async () => {
-    const f = fakeFetch({ response_code: 800, response_status: 'SUCCESS_MESSAGE_ACCEPTED', response_result: [{ phone: '380671234567', response_code: 0, message_id: 'm-1', response_status: 'OK' }] });
-    const r = await createTurboSms({ token: 't0k', smsSender: 'NAZVA', fetch: f.fn }).send('+380671234567', 'Код: 1234');
-    expect(r).toEqual({ channel: 'SMS', providerRef: 'm-1' });
-    expect((f.calls[0].init.headers as Record<string, string>).authorization).toBe('Bearer t0k');
-    expect(f.calls[0].url).toBe('https://api.turbosms.ua/message/send.json');
-  });
-
-  it('records VIBER for hybrid sends', async () => {
-    const f = fakeFetch({ response_code: 800, response_status: 'OK', response_result: [{ phone: '380671234567', response_code: 0, message_id: 'm-2', response_status: 'OK' }] });
-    expect((await createTurboSms({ token: 't', smsSender: 'NAZVA', viberSender: 'Nazva', fetch: f.fn }).send('+380671234567', 'x')).channel).toBe('VIBER');
-  });
-
-  it('throws when the recipient is refused, so the failure is logged', async () => {
-    const f = fakeFetch({ response_code: 802, response_status: 'SUCCESS_MESSAGE_PARTIAL_ACCEPTED', response_result: [{ phone: '380671234567', response_code: 406, message_id: null, response_status: 'NOT_ALLOWED_RECIPIENT_COUNTRY' }] });
-    await expect(createTurboSms({ token: 't', smsSender: 'NAZVA', fetch: f.fn }).send('+380671234567', 'x')).rejects.toThrow(/NOT_ALLOWED_RECIPIENT_COUNTRY/);
-    await expect(createTurboSms({ token: 't', smsSender: 'NAZVA', fetch: fakeFetch({ response_code: 301, response_status: 'INVALID_TOKEN', response_result: null }).fn }).send('+380671234567', 'x')).rejects.toThrow(/INVALID_TOKEN/);
-  });
-});

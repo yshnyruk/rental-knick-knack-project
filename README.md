@@ -13,13 +13,13 @@ Mobile-first website for a one-person shop: customers book children's costumes f
 | Web | React 19, Vite, React Router 7, TanStack Query |
 | Tests | Vitest (unit + integration against a real database) |
 
-All outside services are mocks shaped like real providers and can be swapped by config: payments (LiqPay), Viber/SMS (TurboSMS), email, post services (Nova Post API).
+All outside services are mocks shaped like real providers and can be swapped by config: payments (LiqPay), email (SMTP), post services (Nova Post API). The shop messages customers and the owner by email only.
 
 ## Run locally
 
 ```bash
 npm install
-cp .env.example server/.env          # adjust OWNER_PHONE if you like
+cp .env.example server/.env          # adjust OWNER_EMAIL if you like
 npm run db:up                        # Postgres in Docker
 npm run db:migrate                   # create tables
 npm run db:seed                      # demo catalog from the design
@@ -27,7 +27,7 @@ npm run dev                          # API on :3100, web on :5173
 ```
 
 - Customer site: http://localhost:5173
-- Owner admin: http://localhost:5173/admin (sign in with `OWNER_PHONE`, default `+380500000000`)
+- Owner admin: http://localhost:5173/admin (sign in with `OWNER_EMAIL`, default `owner@example.com`; the code is shown on screen in dev)
 - Dev tools: http://localhost:5173/dev shows every message the shop "sent" (including sign-in codes) and lets you move mock parcels along
 
 In development, sign-in codes are also shown on the sign-in screen (`DEV_SHOW_OTP=true`). On the mock payment page, card `4000 0000 0000 0002` is declined; any other 16 digits succeed.

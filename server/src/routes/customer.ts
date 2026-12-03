@@ -14,6 +14,12 @@ import { bookingView, orderView } from './views.js';
 import { requireCustomer } from '../app.js';
 
 const customerSchema = z.object({ name: z.string(), phone: z.string(), email: z.string().nullish() });
+// Website checkouts need an email: it is the only way the shop sends the link and updates (FR-21).
+// Owner-entered bookings (admin.ts) keep it optional.
+function requireEmail<T extends { email?: string | null }>(c: T): T {
+  if (!c.email?.trim()) throw badRequest('Введіть email — на нього надішлемо посилання', { field: 'email' });
+  return c;
+}
 const sessionCustomer = (req: FastifyRequest) => (req.session?.role === 'CUSTOMER' ? req.session.customerId : null);
 const kick = () => void processDueRefunds().catch(() => {});
 
@@ -21,6 +27,7 @@ export async function customerRoutes(app: FastifyInstance) {
   // ---------- bookings ----------
   app.post('/bookings', async (req) => {
     const b = z.object({ date: z.string(), costumeIds: z.array(z.string()).min(1).max(20), customer: customerSchema }).parse(req.body);
+    requireEmail(b.customer);
     const r = await createBooking({ ...b, sessionCustomerId: sessionCustomer(req), source: 'WEBSITE' });
     return { token: r.booking.accessToken, paymentId: r.paymentId };
   });
@@ -93,6 +100,7 @@ export async function customerRoutes(app: FastifyInstance) {
         customer: customerSchema,
       })
       .parse(req.body);
+    requireEmail(b.customer);
     const r = await createOrder({ ...b, sessionCustomerId: sessionCustomer(req) });
     return { token: r.order.accessToken, paymentId: r.paymentId, number: r.order.number };
   });

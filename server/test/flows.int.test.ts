@@ -62,7 +62,7 @@ describe('costume booking', () => {
     const { token, paymentId } = await book(date, [a, b]);
 
     // the hold blocks the costume for others (BR-01, BR-28)
-    const dup = await call('POST', '/bookings', { date, costumeIds: [a], customer: { name: 'Інша', phone: '0501112233' } });
+    const dup = await call('POST', '/bookings', { date, costumeIds: [a], customer: { name: 'Інша', phone: '0501112233', email: 'i@example.com' } });
     expect(dup.status).toBe(409);
     expect(dup.body.error.code).toBe('costume_taken');
 
@@ -71,8 +71,9 @@ describe('costume booking', () => {
     let v = (await call('GET', `/bookings/${token}`)).body;
     expect(v.status).toBe('BOOKED');
     expect(v.feePaidBy).toBe('ONLINE');
-    expect((await messages('MT-01')).length).toBe(2); // Viber + email copy
-    expect((await messages('MT-04')).filter((m) => m.channel === 'VIBER')[0].recipient).toBe(config.ownerPhone);
+    // Email only (FR-21, FR-18): one MT-01 to the customer, one MT-04 to the owner
+    expect((await messages('MT-01')).map((m) => [m.channel, m.recipient])).toEqual([['EMAIL', 'o@example.com']]);
+    expect((await messages('MT-04')).map((m) => [m.channel, m.recipient])).toEqual([['EMAIL', config.ownerEmail]]);
 
     // swap the second costume for a free one
     const sw = await call('POST', `/bookings/${token}/swap`, { lineId: v.lines[1].id, costumeId: c });
@@ -136,13 +137,30 @@ describe('costume booking', () => {
 
   it('owner enters a phone booking marked as paid; MT-01 goes out (BR-52)', async () => {
     const cookie = await ownerCookie();
-    const [a] = await costumeIds();
-    const r = await call('POST', '/admin/bookings', { date: day(5), costumeIds: [a], customer: { name: 'Наталія', phone: '0503127705' }, markPaid: true }, cookie);
+    const [a, b2] = await costumeIds();
+    const r = await call('POST', '/admin/bookings', { date: day(5), costumeIds: [a], customer: { name: 'Наталія', phone: '0503127705', email: 'n@example.com' }, markPaid: true }, cookie);
     expect(r.body.status).toBe('BOOKED');
+    expect((await messages('MT-01')).map((m) => m.recipient)).toEqual(['n@example.com']);
+    // Without an email the owner may still enter it; there is just nobody to message
+    const noEmail = await call('POST', '/admin/bookings', { date: day(6), costumeIds: [b2], customer: { name: 'Ігор', phone: '0503127706' }, markPaid: true }, cookie);
+    expect(noEmail.body.status).toBe('BOOKED');
     expect((await messages('MT-01')).length).toBe(1);
     expect((await messages('MT-04')).length).toBe(0);
     const b = await call('GET', `/admin/bookings/${r.body.id}`, undefined, cookie);
     expect(b.body.history[0].action).toBe('Створено');
+  });
+});
+
+describe('website checkout needs an email', () => {
+  it('refuses a booking and an order without one, naming the field', async () => {
+    const [a] = await costumeIds();
+    const b = await call('POST', '/bookings', { date: day(5), costumeIds: [a], customer: { name: 'Олена', phone: '0671234567', email: ' ' } });
+    expect(b.status).toBe(400);
+    expect(b.body.error.details.field).toBe('email');
+    const item = (await prisma.item.findFirstOrThrow()).id;
+    const o = await call('POST', '/orders', { lines: [{ itemId: item, quantity: 1 }], fulfilment: 'PICKUP', paymentMethod: 'ONLINE', customer: { name: 'Олена', phone: '0671234567' } });
+    expect(o.status).toBe(400);
+    expect(o.body.error.details.field).toBe('email');
   });
 });
 
@@ -164,7 +182,7 @@ describe('knick-knack orders', () => {
       paymentMethod: 'CASH_ON_DELIVERY',
       city: 'Львів',
       branch: 'Відділення №12',
-      customer: { name: 'Олена Коваль', phone: '+380671234567' },
+      customer: { name: 'Олена Коваль', phone: '+380671234567', email: 'o@example.com' },
     });
     expect(o.status).toBe(200);
     expect((await prisma.item.findUniqueOrThrow({ where: { id: candles } })).stock).toBe(3); // 5 − 2 (BR-10)
@@ -236,7 +254,7 @@ describe('knick-knack orders', () => {
       lines: [{ itemId: angel, quantity: 2 }],
       fulfilment: 'PICKUP',
       paymentMethod: 'ONLINE',
-      customer: { name: 'Олег', phone: '0631112233' },
+      customer: { name: 'Олег', phone: '0631112233', email: 'oleh@example.com' },
     });
     await pay(o.body.paymentId);
     await prisma.order.updateMany({ data: { pickupDeadline: new Date(Date.now() - 1000) } });
@@ -250,7 +268,7 @@ describe('knick-knack orders', () => {
 
   it('does not oversell (BR-10)', async () => {
     const cup = await itemId('Чашка «Сніжинка»'); // stock 2
-    const r = await call('POST', '/orders', { lines: [{ itemId: cup, quantity: 3 }], fulfilment: 'PICKUP', paymentMethod: 'CASH_ON_PICKUP', customer: { name: 'А', phone: '0631112233' } });
+    const r = await call('POST', '/orders', { lines: [{ itemId: cup, quantity: 3 }], fulfilment: 'PICKUP', paymentMethod: 'CASH_ON_PICKUP', customer: { name: 'А', phone: '0631112233', email: 'a@example.com' } });
     expect(r.status).toBe(409);
     expect(r.body.error.code).toBe('sold_out');
   });
@@ -258,7 +276,7 @@ describe('knick-knack orders', () => {
   it('owner cancels for a wrong stock count: refund and stock set to 0 (FR-50)', async () => {
     const cookie = await ownerCookie();
     const angel = await itemId('Керамічний ангел');
-    const o = await call('POST', '/orders', { lines: [{ itemId: angel, quantity: 1 }], fulfilment: 'PICKUP', paymentMethod: 'ONLINE', customer: { name: 'Олег', phone: '0631112233' } });
+    const o = await call('POST', '/orders', { lines: [{ itemId: angel, quantity: 1 }], fulfilment: 'PICKUP', paymentMethod: 'ONLINE', customer: { name: 'Олег', phone: '0631112233', email: 'oleh@example.com' } });
     await pay(o.body.paymentId);
     const id = (await prisma.order.findFirstOrThrow()).id;
     const r = await call('POST', `/admin/orders/${id}/cancel`, { reason: 'Товару немає в наявності' }, cookie);

@@ -100,7 +100,7 @@ export function MinePage() {
           <h1 className="h-hero" style={{ marginTop: 8 }}>Мої</h1>
         </section>
         <section className="pad sec">
-          <Empty icon="chat" title="Ваше посилання — у повідомленні" body="Ви оформлювали як гість. Відкрийте посилання з повідомлення у Viber/SMS або з листа, щоб переглянути чи змінити бронювання та замовлення." action={<Link className="n-btn n-btn--primary n-btn--sm" to="/profile?next=/mine">Увійти</Link>} />
+          <Empty icon="chat" title="Ваше посилання — у листі" body="Ви оформлювали як гість. Відкрийте посилання з листа, який ми надіслали на ваш email, або увійдіть з цією поштою, щоб переглянути чи змінити бронювання та замовлення." action={<Link className="n-btn n-btn--primary n-btn--sm" to="/profile?next=/mine">Увійти</Link>} />
         </section>
       </main>
     );
@@ -159,7 +159,7 @@ export function MinePage() {
   );
 }
 
-/** Email + one-time code sign-in, shared by C-20 and O-01 (email instead of Viber/SMS: free to send). */
+/** Email + one-time code sign-in, shared by C-20 and O-01. */
 export function SignInForm({ as, onDone }: { as: 'customer' | 'owner'; onDone: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();

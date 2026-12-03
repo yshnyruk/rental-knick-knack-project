@@ -10,7 +10,7 @@
      - in the filter (the date carries over to costume pages);
      - or on a costume page, whose calendar shows only that costume's free days.
   2. The customer chooses one or more costumes; the website shows the full price, deposit, pickup time and return time.
-  3. The customer gives a name and phone number (email optional), signs in or continues as a guest, and pays the booking fee for each costume online; the costumes are held for 20 minutes.
+  3. The customer gives a name, phone number and email, signs in or continues as a guest, and pays the booking fee for each costume online; the costumes are held for 20 minutes.
   4. The shop sends [MT-01](08-functional-requirements.md) with a link to the booking; the owner gets [MT-04](08-functional-requirements.md).
 - **Alternative flows:**
   - Phone or messenger booking: the owner enters it and either marks the booking fee as paid, or the shop sends a payment link and holds the costumes for 20 minutes; [MT-01](08-functional-requirements.md) goes out either way.
@@ -64,25 +64,25 @@
 - **Trigger:** Someone needs to be told something.
 - **Actors:** Owner ([A-01](03-actors-and-users.md)), Customer ([A-02](03-actors-and-users.md)), Messaging services ([A-04](03-actors-and-users.md))
 - **To-be steps:**
-  1. The shop messages customers by Viber or SMS, with an email copy:
+  1. The shop messages customers by email:
      - [MT-01](08-functional-requirements.md): after a costume booking;
      - [MT-02](08-functional-requirements.md): when a booked costume has a problem;
      - [MT-03](08-functional-requirements.md): after a knick-knack order;
      - [MT-05](08-functional-requirements.md): after any cancellation;
      - [MT-06](08-functional-requirements.md): with a return decision.
-  2. The shop notifies the owner on Viber, with an email copy:
+  2. The shop notifies the owner by email:
      - [MT-04](08-functional-requirements.md): new bookings and orders;
      - [MT-07](08-functional-requirements.md): a late payment refunded;
      - [MT-08](08-functional-requirements.md): a refund that failed.
   3. Changing the pickup or return times sends no message.
-- **Source:** Owner; Owner (confirmed); PM suggestion, accepted by owner
+- **Source:** Owner; Owner (confirmed); PM suggestion, accepted by owner; Changed with the owner, 2026-12-03: email only, no Viber/SMS
 - **Related:** [BR-12, BR-13, BR-31](06-business-rules.md), [FR-18–FR-21, FR-23, FR-59](08-functional-requirements.md)
 
 ### BP-06: Canceling or changing a booking or order
 - **Trigger:** A customer wants to cancel or change something.
 - **Actors:** Customer ([A-02](03-actors-and-users.md)), Payment service ([A-05](03-actors-and-users.md))
 - **To-be steps:**
-  1. Guests open the link from their message or email; customers with an account use their account.
+  1. Guests open the link from their email; customers with an account use their account.
   2. Costumes, before pickup: the customer cancels the whole booking or single costumes, or swaps a costume for one free on the same day. Canceling a costume before the booked day starts (midnight) refunds its booking fee; later, it doesn't.
   3. Knick-knacks:
      - Whole orders or single items: pickup orders until collected, post orders until sent.

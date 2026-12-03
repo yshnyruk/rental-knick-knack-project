@@ -1,19 +1,7 @@
 import { config } from '../../config.js';
-import { mockEmail, mockTurboSms } from './mock.js';
+import { mockEmail } from './mock.js';
 import { smtp } from './smtp.js';
-import { turboSms } from './turbosms.js';
-import type { EmailProvider, ViberSmsProvider } from './types.js';
-
-function pickViberSms(): ViberSmsProvider {
-  switch (config.messagingProvider) {
-    case 'turbosms':
-      return turboSms();
-    case 'mock-turbosms':
-      return mockTurboSms;
-    default:
-      throw new Error(`Unknown MESSAGING_PROVIDER ${config.messagingProvider}`);
-  }
-}
+import type { EmailProvider } from './types.js';
 
 function pickEmail(): EmailProvider {
   switch (config.emailProvider) {
@@ -26,5 +14,4 @@ function pickEmail(): EmailProvider {
   }
 }
 
-export const viberSms = pickViberSms();
 export const email = pickEmail();
