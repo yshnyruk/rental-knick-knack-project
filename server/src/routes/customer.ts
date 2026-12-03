@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { prisma } from '../db.js';
-import { badRequest, forbidden } from '../lib/errors.js';
+import { badRequest, forbidden, notFound, tooMany } from '../lib/errors.js';
 import { createBooking, cancelBookingLines, loadBooking, setPlannedTimes, swapCostume, takenOn } from '../services/bookings.js';
 import { cancelOrder, createOrder, loadOrder, quote } from '../services/orders.js';
 import { requestReturn, returnEligibility } from '../services/returns.js';
@@ -22,6 +22,19 @@ function requireEmail<T extends { email?: string | null }>(c: T): T {
 }
 const sessionCustomer = (req: FastifyRequest) => (req.session?.role === 'CUSTOMER' ? req.session.customerId : null);
 const kick = () => void processDueRefunds().catch(() => {});
+
+// Return-photo uploads per order per hour. In memory: the API runs as exactly one instance.
+const UPLOADS_PER_HOUR = 20;
+const uploads = new Map<string, number[]>();
+function takeUploadSlot(orderId: string): boolean {
+  const since = Date.now() - 3600_000;
+  const recent = (uploads.get(orderId) ?? []).filter((t) => t > since);
+  if (recent.length >= UPLOADS_PER_HOUR) return false;
+  recent.push(Date.now());
+  uploads.set(orderId, recent);
+  if (uploads.size > 10_000) for (const [k, v] of uploads) if (!v.some((t) => t > since)) uploads.delete(k);
+  return true;
+}
 
 export async function customerRoutes(app: FastifyInstance) {
   // ---------- bookings ----------
@@ -126,7 +139,12 @@ export async function customerRoutes(app: FastifyInstance) {
     return { eligibility: await returnEligibility(o), order: await orderView(o) };
   });
 
-  app.post('/return-photos', async (req) => {
+  // Reached only through the order link, and capped per order, so strangers can't fill the disk.
+  app.post('/orders/:token/return-photos', async (req) => {
+    const { token } = req.params as { token: string };
+    const o = await prisma.order.findUnique({ where: { accessToken: token }, select: { id: true, status: true } });
+    if (!o || o.status === 'AWAITING_PAYMENT') throw notFound('Замовлення не знайдено');
+    if (!takeUploadSlot(o.id)) throw tooMany('Забагато фото. Спробуйте пізніше.');
     const file = await req.file();
     if (!file) throw forbidden('Немає файлу');
     return { path: await savePhoto(file.filename, await file.toBuffer()) };

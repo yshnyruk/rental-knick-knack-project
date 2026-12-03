@@ -24,7 +24,9 @@ declare module 'fastify' {
 export const SESSION_COOKIE = 'nazva_session';
 
 export async function buildApp() {
-  const app = Fastify({ logger: { level: config.isProd ? 'info' : 'warn' }, bodyLimit: 2 * 1024 * 1024 });
+  // Trust one proxy hop: in production the API is reachable only through Caddy, which sets X-Forwarded-For,
+  // so req.ip is the client's address (used by rate limits) and can't be spoofed with that header.
+  const app = Fastify({ logger: { level: config.isProd ? 'info' : 'warn' }, bodyLimit: 2 * 1024 * 1024, trustProxy: (_addr, hop) => hop < 1 });
 
   await app.register(cookie);
   // LiqPay posts its callback as an HTML form (data=…&signature=…).
@@ -34,6 +36,18 @@ export async function buildApp() {
   await app.register(multipart, { limits: { fileSize: 10 * 1024 * 1024, files: 6 } });
   mkdirSync(config.uploadsDir, { recursive: true });
   await app.register(fstatic, { root: config.uploadsDir, prefix: '/uploads/', decorateReply: false });
+
+  // CSRF: on top of the SameSite=lax cookie, refuse state-changing requests that a browser sent
+  // from another site. LiqPay's server-to-server callback carries no browser Origin and is signed.
+  if (config.isProd) {
+    const ownOrigin = new URL(config.publicUrl).origin;
+    app.addHook('onRequest', async (req) => {
+      if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return;
+      if (req.url.startsWith('/api/payments/callback')) return;
+      const origin = req.headers.origin;
+      if (origin && origin !== ownOrigin) throw forbidden();
+    });
+  }
 
   app.decorateRequest('session', null);
   app.addHook('onRequest', async (req) => {

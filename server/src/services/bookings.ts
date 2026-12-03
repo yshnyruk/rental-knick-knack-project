@@ -1,7 +1,7 @@
 import { Prisma, type Settings, type Actor, type Booking, type BookingCostume, type Costume, type Customer } from '@prisma/client';
 import { prisma, type Tx } from '../db.js';
 import { AppError, badRequest, conflict, notFound } from '../lib/errors.js';
-import { randomToken } from '../lib/crypto.js';
+import { newPaymentId, randomToken } from '../lib/crypto.js';
 import { formatPhone } from '../lib/phone.js';
 import { formatDayUk, isBeforeDayStart, isBookableDay, now, todayIso } from '../lib/time.js';
 import { log } from './history.js';
@@ -108,6 +108,7 @@ export async function createBooking(input: CreateBookingInput) {
     }
     const payment = await tx.payment.create({
       data: {
+        id: newPaymentId(),
         kind: 'BOOKING_FEE',
         bookingId: booking.id,
         amount: fee,

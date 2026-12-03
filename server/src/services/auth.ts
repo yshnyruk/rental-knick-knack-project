@@ -2,7 +2,7 @@ import type { Role, Session } from '@prisma/client';
 import { prisma } from '../db.js';
 import { config } from '../config.js';
 import { AppError, badRequest } from '../lib/errors.js';
-import { otpCode, randomToken, sha256 } from '../lib/crypto.js';
+import { otpCode, randomToken, safeEqual, sha256 } from '../lib/crypto.js';
 import { normalizeEmail } from './customers.js';
 import { sendNow, T } from './messages.js';
 
@@ -58,12 +58,16 @@ export async function verifyCode(rawEmail: string, code: string, as: 'customer' 
   const email = normalizeEmail(rawEmail);
   const otp = await prisma.otpCode.findFirst({ where: { email, usedAt: null }, orderBy: { createdAt: 'desc' } });
   if (!otp || otp.expiresAt < new Date()) throw badRequest('Код застарів. Надішліть новий.', { field: 'code' });
-  if (otp.attempts >= limitsFor(email).guessesPerCode) throw badRequest('Забагато невдалих спроб. Надішліть новий код.', { field: 'code' });
-  if (otp.codeHash !== sha256(`${email}:${code.trim()}`)) {
-    await prisma.otpCode.update({ where: { id: otp.id }, data: { attempts: { increment: 1 } } });
-    throw badRequest('Невірний код', { field: 'code' });
-  }
-  await prisma.otpCode.update({ where: { id: otp.id }, data: { usedAt: new Date() } });
+  // Take a guess slot before comparing, atomically: parallel requests can't exceed the limit.
+  const slot = await prisma.otpCode.updateMany({
+    where: { id: otp.id, usedAt: null, attempts: { lt: limitsFor(email).guessesPerCode } },
+    data: { attempts: { increment: 1 } },
+  });
+  if (slot.count === 0) throw badRequest('Забагато невдалих спроб. Надішліть новий код.', { field: 'code' });
+  if (!safeEqual(otp.codeHash, sha256(`${email}:${code.trim()}`))) throw badRequest('Невірний код', { field: 'code' });
+  // Use the code once: of two parallel correct requests only one gets a session.
+  const used = await prisma.otpCode.updateMany({ where: { id: otp.id, usedAt: null }, data: { usedAt: new Date() } });
+  if (used.count === 0) throw badRequest('Код застарів. Надішліть новий.', { field: 'code' });
 
   let role: Role = 'CUSTOMER';
   let customerId: string | null = null;

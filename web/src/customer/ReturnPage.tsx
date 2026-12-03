@@ -128,7 +128,7 @@ function ReturnForm({ info }: { info: ReturnInfo }) {
       for (const f of Array.from(files).slice(0, 6 - photos.length)) {
         const fd = new FormData();
         fd.append('file', f);
-        const r = await api.post<{ path: string }>('/return-photos', fd);
+        const r = await api.post<{ path: string }>(`/orders/${o.token}/return-photos`, fd);
         setPhotos((p) => [...p, r.path]);
       }
     } catch (e) {

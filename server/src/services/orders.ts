@@ -1,7 +1,7 @@
 import type { Actor, Customer, Item, Order, OrderLine, PostService } from '@prisma/client';
 import { prisma, type Tx } from '../db.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
-import { randomToken } from '../lib/crypto.js';
+import { newPaymentId, randomToken } from '../lib/crypto.js';
 import { formatPhone } from '../lib/phone.js';
 import { now, pickupDeadline, kyiv } from '../lib/time.js';
 import { post, POST_SERVICE_NAMES } from '../integrations/post/index.js';
@@ -150,7 +150,7 @@ export async function createOrder(input: CreateOrderInput) {
     let paymentId: string | null = null;
     if (!placedNow) {
       const p = await tx.payment.create({
-        data: { kind: input.paymentMethod === 'CASH_ON_DELIVERY' ? 'COD_PREPAYMENT' : 'ORDER', orderId: order.id, amount: due },
+        data: { id: newPaymentId(), kind: input.paymentMethod === 'CASH_ON_DELIVERY' ? 'COD_PREPAYMENT' : 'ORDER', orderId: order.id, amount: due },
       });
       paymentId = p.id;
     }

@@ -12,6 +12,7 @@ import { Outbox, T } from './messages.js';
 import { attemptRefund, createRefund } from './refunds.js';
 
 const PAYMENT_TARGET = { booking: true, order: true } as const;
+const TOKEN_WINDOW_MS = 24 * 3600_000;
 
 /**
  * What the C-06 payment page shows. Amounts are fixed when payment starts (BR-54).
@@ -35,6 +36,9 @@ export async function checkoutInfo(paymentId: string, opts: { sync?: boolean } =
   const target = p.booking ?? p.order;
   // Paid after the hold ran out: refunded automatically (BR-29), so the page must not show a confirmation.
   const late = p.status === 'PAID' && (await prisma.refund.count({ where: { paymentId: p.id, reason: 'LATE_PAYMENT' } })) > 0;
+  // The payment ID needs no sign-in, so it hands out the booking/order link only during the
+  // checkout itself; afterwards the customer has the link by email.
+  const fresh = Date.now() - p.createdAt.getTime() < TOKEN_WINDOW_MS;
   return {
     id: p.id,
     kind: p.kind,
@@ -43,9 +47,9 @@ export async function checkoutInfo(paymentId: string, opts: { sync?: boolean } =
     late,
     lastAttempt,
     holdExpiresAt: target?.holdExpiresAt ?? null,
-    bookingToken: p.booking?.accessToken ?? null,
+    bookingToken: fresh ? (p.booking?.accessToken ?? null) : null,
     bookingDate: p.booking?.date ?? null,
-    orderToken: p.order?.accessToken ?? null,
+    orderToken: fresh ? (p.order?.accessToken ?? null) : null,
     orderNumber: p.order?.number ?? null,
   };
 }

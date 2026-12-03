@@ -16,6 +16,8 @@ export const mockLiqpay: PaymentProvider = {
     return { mode: 'mock' };
   },
   parseCallback({ data, signature }) {
+    // The mock's key is public (it is in this file): in production anyone could sign a "paid" callback.
+    if (config.isProd) throw new Error('mock-liqpay callbacks are refused in production');
     if (!verify(PRIVATE_KEY, data, signature)) throw new Error('Bad LiqPay signature');
     return toResult(decodeData(data), { sandbox: true });
   },
