@@ -108,7 +108,7 @@ export function TimePage() {
         <div className="stack mt-3" style={{ gap: 8 }}>
           <TextInput value={custom || (value && value !== 'custom' ? value.replace('≈ ', '') : '')} onChange={setCustom} type="time" aria-label="Ваш час" />
           {custom && late(custom, limitHH, after) && (
-            <div className="note note--warn"><Icon name="info" sm /><span>Це {after ? 'раніше' : 'пізніше'} за звичайний час. Ми підтвердимо або запропонуємо інший у Viber/SMS.</span></div>
+            <div className="note note--warn"><Icon name="info" sm /><span>Це {after ? 'раніше' : 'пізніше'} за звичайний час. Ми зв'яжемося з вами, щоб підтвердити або запропонувати інший.</span></div>
           )}
         </div>
       )}
@@ -171,7 +171,7 @@ export function BookingConfirmedPage() {
       <section className="pad sec stack">
         <div className="info"><Icon name="clock" /><span>Забрати {dayMonth(b.date)} після {b.pickupTime}{b.plannedPickupSlot && <span className="n-meta"> · ви плануєте {b.plannedPickupSlot}</span>}<br />Повернути {dayMonth(addDays(b.date, 1))} до {b.returnTime}{b.plannedReturnSlot && <span className="n-meta"> · ви плануєте {b.plannedReturnSlot}</span>}</span></div>
         <div className="info"><Icon name="pin" /><span>{b.pickupAddress}<br /><span className="n-meta">Примірка — під час отримання</span></span></div>
-        <div className="info"><Icon name="chat" /><span>Повідомлення надіслано у Viber/SMS{b.customer.email ? ' і на email' : ''}</span></div>
+        {b.customer.email && <div className="info"><Icon name="chat" /><span>Підтвердження надіслано на {b.customer.email}</span></div>}
       </section>
       <section className="pad sec stack">
         <Link className="n-btn n-btn--primary n-btn--block" to={`/b/${token}`}>Деталі бронювання</Link>

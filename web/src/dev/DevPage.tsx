@@ -38,7 +38,7 @@ export function DevPage() {
       </section>
       <section className="pad sec">
         <h2 className="h2">Надіслані повідомлення</h2>
-        <p className="n-meta">Viber/SMS (мок TurboSMS) і email-копії. Найновіші зверху.</p>
+        <p className="n-meta">Листи, які надіслав магазин (з моком — лише записані тут). Найновіші зверху.</p>
         <div className="n-list mt-3">
           {msgs.data?.map((m) => (
             <div key={m.id} className="n-listrow" style={{ alignItems: 'flex-start' }}>

@@ -16,7 +16,7 @@ server/                 Fastify API (TypeScript, ESM, Prisma 6)
   prisma/seed.ts        demo data from the design; exports seed() for tests
   src/domain/           pure rules, no I/O (orderMoney.ts: cancellations, COD prepayment, refunds)
   src/services/         business logic: bookings, orders, returns, payments, refunds, messages (MT texts), auth, history
-  src/integrations/     ports, mocks and real adapters: payments (LiqPay), messaging (TurboSMS, SMTP), post (Nova Post-shaped mock), storage (local disk). Picked by PAYMENT_PROVIDER / MESSAGING_PROVIDER / EMAIL_PROVIDER
+  src/integrations/     ports, mocks and real adapters: payments (LiqPay), messaging (email only: SMTP), post (Nova Post-shaped mock), storage (local disk). Picked by PAYMENT_PROVIDER / EMAIL_PROVIDER
   src/routes/           public.ts (catalog), customer.ts (token links), auth.ts, admin.ts (owner only), dev.ts (mock bank, outbox, parcels; not in prod)
   src/jobs/scheduler.ts in-process, idempotent: hold expiry, refund retries, no-shows, 3-day pickup expiry, tracking poll
   test/*.test.ts        unit; test/*.int.test.ts integration (real DB "nazva_test")
@@ -53,16 +53,16 @@ npm run typecheck            # server + web
 - Every change to bookings, orders and return requests writes `ChangeLog` (FR-49) via `services/history.ts`.
 - Double booking is prevented by the `CostumeDayLock` unique index (costumeId, date), not by checks in code. Release the lock on cancel, swap, expiry and no-show.
 - Stock is decremented with a conditional `updateMany` (no overselling).
-- Customer pages are reached by unguessable access tokens (`/b/:token`, `/o/:token`), which serve as the guest link. Admin routes require the OWNER session; the owner signs in with `OWNER_PHONE` + one-time code.
+- Customer pages are reached by unguessable access tokens (`/b/:token`, `/o/:token`), which serve as the guest link. Admin routes require the OWNER session; the owner signs in with `OWNER_EMAIL` + one-time code.
 - New business rule → put the pure part in `src/domain/`, unit-test it, and cover the flow in `test/flows.int.test.ts`.
 
 ## Decisions made with the user (not in the docs)
 
 - Stack: React, Node.js, Postgres; the rest was my choice.
-- Integrations: mocks for development. Real LiqPay, TurboSMS and SMTP adapters exist; Nova Post is still a mock.
+- Integrations: mocks for development. Real LiqPay and SMTP adapters exist; Nova Post is still a mock.
 - C-06 with real LiqPay: card details are never entered on our site. The page keeps the design's Apple Pay / Google Pay / card buttons, and each opens LiqPay's hosted page limited to that method (`paytypes`). The customer returns with `?returned=1`, and the page polls `GET /payments/:id?sync=1`, which asks LiqPay for the status if the callback hasn't arrived. The checkout `expired_date` is the hold end (BR-28).
 - Sign-in (customer and owner) is by a 6-digit code sent by **email only** (free via Gmail SMTP), not Viber/SMS. The owner signs in with `OWNER_EMAIL`. Accounts are keyed by the verified, lowercase email, which can't be changed; the phone is an editable contact detail and no longer unique. Signing in claims the latest guest record with that email; guest bookings match guest records by phone only, never an account. Max 5 codes per address per hour.
-- TurboSMS: hybrid Viber→SMS when `TURBOSMS_VIBER_SENDER` is set, SMS only otherwise. A hybrid send is recorded as VIBER (the delivered leg isn't known at send time).
+- **Messages are email only** (2026-12-03): no automatic Viber/SMS (TurboSMS was removed: it costs money). Customers and the owner (`OWNER_EMAIL`) get every MT by email. Email is required on website checkouts; the owner may enter a booking without one, and that customer gets no messages. The shop's Viber/Telegram contact links (O-16, contact sheet) stay: customers write to the owner by hand.
 - Kept the design extras the docs lack: planned arrival time slots (C-06·1), extra filters and sorting, return reason/comment/photos and return method, contact sheet.
 - Card-transfer refunds for cash-paid returns: the card number is AES-GCM encrypted (`CARD_ENCRYPTION_KEY`), shown only to the owner, and erased when the money is marked returned or the request is rejected.
 - COD TBD (BR-53): on a partial cancel the prepayment is kept as paid, but capped at the new total and the excess refunded; the prepayment is never more than the order total.
@@ -82,6 +82,6 @@ npm run typecheck            # server + web
 
 - Production with mock providers can't take online payments or deliver sign-in codes without SMTP (`/api/dev` is off in prod).
 - Nova Post API, and the branch/city lookup from the post service API.
-- The LiqPay and TurboSMS adapters are unit-tested against their documented wire formats, but not yet against live accounts (sandbox keys and a token are needed).
+- The LiqPay adapter is unit-tested against their documented wire formats, but not yet against live accounts (sandbox keys are needed).
 - Photo storage beyond local disk; image resizing.
 - Business name is "Evvv" (was the placeholder "НАЗВА"; the design CSS file keeps the name nazva.css). Address and contacts are placeholders, editable in O-16.

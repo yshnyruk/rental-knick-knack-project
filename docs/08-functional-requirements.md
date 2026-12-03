@@ -25,15 +25,15 @@ UC → [07-use-cases.md](07-use-cases.md).
 | FR-15 | For each affected booking, the owner swaps (with agreement) or cancels and returns that costume's booking fee. | UC-04 | Owner (confirmed) |
 | FR-16 | Knick-knack counts go down when ordered and back up when canceled. | UC-03 | Owner (confirmed) |
 | FR-17 | The owner sees who booked or ordered what. | UC-05 | Owner |
-| FR-18 | The owner gets MT-04 on Viber, with an email copy, for each new booking or order. | UC-05 | Owner; PM suggestion, accepted by owner |
+| FR-18 | The owner gets MT-04 by email for each new booking or order. | UC-05 | Owner; PM suggestion, accepted by owner; Changed with the owner, 2026-12-03: email only, no Viber/SMS |
 | FR-19 | The shop sends MT-01 right after costumes are booked. | UC-02 | Owner (confirmed); PM suggestion, accepted by owner |
 | FR-20 | The shop sends MT-02 when a booked costume has a problem and a swap is proposed. | UC-04 | Owner (confirmed) |
-| FR-21 | Customer messages go by Viber, or SMS without Viber, with an email copy if an email address was given. | UC-02, UC-03, UC-04 | PM suggestion, accepted by owner; Owner |
+| FR-21 | Customer messages go by email. | UC-02, UC-03, UC-04 | PM suggestion, accepted by owner; Owner; Changed with the owner, 2026-12-03: email only, no Viber/SMS |
 | FR-22 | The owner manages the shop with one sign-in. | UC-05 | Owner (confirmed) |
 | FR-23 | The shop sends MT-03 right after a knick-knack order; no second message for post. | UC-03 | PM suggestion, accepted by owner |
 | FR-24 | Customers cancel whole bookings or orders or single costumes or items: costumes before pickup, pickup orders until collected, post orders until sent. | UC-06 | Owner; PM suggestion, accepted by owner; Owner (confirmed) |
 | FR-25 | Before pickup, customers can swap a booked costume for one free the same day. | UC-06 | PM suggestion, accepted by owner |
-| FR-26 | Guests get a link in their message and by email to see and change bookings and orders; account holders use their account. | UC-06 | Owner; PM suggestion, accepted by owner |
+| FR-26 | Guests get a link by email to see and change bookings and orders; account holders use their account. | UC-06 | Owner; PM suggestion, accepted by owner |
 | FR-27 | Customers give a name and phone number; email is optional. | UC-02, UC-03 | Owner (confirmed) |
 | FR-28 | The booking fee is per costume and paid online at booking. | UC-02 | Owner |
 | FR-29 | The website shows the full costume price and deposit for information. | UC-01 | Owner (confirmed) |

@@ -508,9 +508,8 @@ model ChangeLog {
   @@index([entityType, entityId])
 }
 
+// Email only: automatic Viber/SMS was dropped (2026-12-03). Kept as an enum for a future channel.
 enum MessageChannel {
-  VIBER
-  SMS
   EMAIL
 }
 

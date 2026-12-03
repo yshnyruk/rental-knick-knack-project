@@ -1,16 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { config } from '../../config.js';
-import type { EmailProvider, ViberSmsProvider } from './types.js';
+import type { EmailProvider } from './types.js';
 
-/** Mock TurboSMS: "delivers" by Viber unless the phone is listed in MOCK_SMS_ONLY_PHONES. The outbox table records it. */
-export const mockTurboSms: ViberSmsProvider = {
-  name: 'mock-turbosms',
-  async send(phone) {
-    const channel = config.mockSmsOnlyPhones.includes(phone) ? 'SMS' : 'VIBER';
-    return { channel, providerRef: randomUUID() };
-  },
-};
-
+/** Mock email: "delivers" nothing; the Message table (dev outbox page) records what would have been sent. */
 export const mockEmail: EmailProvider = {
   name: 'mock-email',
   async send() {

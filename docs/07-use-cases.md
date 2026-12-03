@@ -18,10 +18,10 @@ A → [03-actors-and-users.md](03-actors-and-users.md), BR → [06-business-rule
 - **Primary actor:** Customer (A-02)
 - **Preconditions:** The costumes are free on the chosen day, between today and two months ahead.
 - **Main flow:**
-  1. Chooses costumes and a day, signed in or as a guest, giving a name and phone (email optional).
+  1. Chooses costumes and a day, signed in or as a guest, giving a name, phone and email.
   2. Pays the booking fee for each costume online; costumes are held for 20 minutes.
   3. The costumes can't be booked by others that day.
-  4. Gets MT-01 by Viber or SMS, with an email copy and a link.
+  4. Gets MT-01 by email, with a link.
   5. The owner gets MT-04.
 - **Alternative flows:** Unpaid after 20 minutes: canceled, costumes freed.
 - **Related:** FR-07, FR-08, FR-11, FR-18, FR-19, FR-21, FR-26–FR-28, FR-33, FR-51
@@ -31,11 +31,11 @@ A → [03-actors-and-users.md](03-actors-and-users.md), BR → [06-business-rule
 - **Primary actor:** Customer (A-02)
 - **Main flow:**
   1. Browses, filters or searches.
-  2. Orders, giving a name and phone (email optional).
+  2. Orders, giving a name, phone and email.
   3. Chooses pickup, or post with a post service and delivery details; for post, the delivery charge is added.
   4. Pays online, or chooses cash on collection; for cash on delivery by post, pays an online prepayment covering delivery both ways and the rest in cash at the post office.
   5. Stock counts go down.
-  6. Gets MT-03, with an email copy and a link.
+  6. Gets MT-03 by email, with a link.
   7. The owner gets MT-04.
 - **Alternative flows:**
   - Unpaid online (or prepayment unpaid) after 20 minutes: canceled.
@@ -56,7 +56,7 @@ A → [03-actors-and-users.md](03-actors-and-users.md), BR → [06-business-rule
 ## UC-05: See new bookings and orders
 - **Primary actor:** Owner (A-01)
 - **Main flow:**
-  1. Gets MT-04 on Viber, with an email copy.
+  1. Gets MT-04 by email.
   2. Opens the website and sees who booked or ordered what.
 - **Related:** FR-17, FR-18, FR-22
 - **Source:** Owner; PM suggestion, accepted by owner

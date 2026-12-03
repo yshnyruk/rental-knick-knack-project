@@ -12,7 +12,7 @@ import { processDueRefunds } from '../services/refunds.js';
 /**
  * Development-only routes (not registered in production):
  * - the mock bank behind the C-06 payment page;
- * - the message outbox (every Viber/SMS/email the shop "sent", including sign-in codes);
+ * - the message outbox (every email the shop "sent", including sign-in codes);
  * - the mock post service, to move parcels along.
  */
 export async function devRoutes(app: FastifyInstance) {

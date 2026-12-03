@@ -7,8 +7,8 @@ import { normalizeEmail } from './customers.js';
 import { sendNow, T } from './messages.js';
 
 /**
- * Sign-in with a one-time code sent by email (C-20, O-01); decided with the owner instead of
- * Viber/SMS codes, which cost money. The owner signs in the same way with OWNER_EMAIL (FR-22: one sign-in).
+ * Sign-in with a one-time code sent by email (C-20, O-01).
+ * The owner signs in the same way with OWNER_EMAIL (FR-22: one sign-in).
  */
 const CODE_TTL_MS = 5 * 60 * 1000;
 const RESEND_MS = 45 * 1000;

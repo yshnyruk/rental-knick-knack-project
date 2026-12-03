@@ -1,12 +1,12 @@
 import { prisma, type Db } from '../db.js';
 import { config } from '../config.js';
 import { formatUah } from '../lib/money.js';
-import { email, viberSms } from '../integrations/messaging/index.js';
+import { email } from '../integrations/messaging/index.js';
 
 /**
  * Message texts — verbatim from docs/08-functional-requirements.md (MT-01 … MT-08).
- * Customers: Viber, or SMS without Viber, plus an email copy if they gave an email (FR-21).
- * Owner: Viber plus an email copy (FR-18).
+ * Everything goes by email only (decided with the owner, 2026-12-03; see FR-18, FR-21):
+ * customers to the email they gave (required on the website), the owner to OWNER_EMAIL.
  */
 export const T = {
   mt01: (p: { name: string; costumes: string; date: string; pickupTime: string; address: string; returnTime: string; rest: number; deposit: number; link: string }) =>
@@ -57,19 +57,18 @@ const SUBJECTS: Record<string, string> = {
  */
 export interface PendingMessage {
   template: string;
-  phone?: string | null; // empty = email only (sign-in codes)
-  email?: string | null;
+  email?: string | null; // none = nothing to send (an owner-entered booking without an email)
   text: string;
   toOwner?: boolean;
 }
 
 export class Outbox {
   items: PendingMessage[] = [];
-  customer(template: string, c: { phone: string; email?: string | null }, text: string) {
-    this.items.push({ template, phone: c.phone, email: c.email, text });
+  customer(template: string, c: { email?: string | null }, text: string) {
+    this.items.push({ template, email: c.email, text });
   }
   owner(template: string, text: string) {
-    this.items.push({ template, phone: config.ownerPhone, email: config.ownerEmail || null, text, toOwner: true });
+    this.items.push({ template, email: config.ownerEmail, text, toOwner: true });
   }
   async flush(db: Db = prisma) {
     const items = this.items.splice(0);
@@ -90,12 +89,6 @@ export async function sendNow(m: PendingMessage, db: Db = prisma) {
 }
 
 async function deliver(db: Db, m: PendingMessage) {
-  if (m.phone) {
-    const r = await viberSms.send(m.phone, m.text);
-    await db.message.create({
-      data: { template: m.template, channel: r.channel, recipient: m.phone, body: m.text, toOwner: !!m.toOwner, providerRef: r.providerRef },
-    });
-  }
   if (m.email) {
     const subject = SUBJECTS[m.template] ?? 'Повідомлення';
     const e = await email.send(m.email, subject, m.text);

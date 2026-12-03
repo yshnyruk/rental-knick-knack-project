@@ -8,7 +8,7 @@
 - **Role:** sole admin
 - **Devices:** mostly phone, sometimes computer
 - **Needs:**
-  - Viber notifications
+  - Email notifications
   - See who booked or ordered what
   - Enter bookings received by phone or messenger
   - Mark pickups, returns, and collected or sent orders
@@ -42,9 +42,9 @@
 - **Source:** Owner; PM suggestion, accepted by owner
 
 ### A-04 Messaging Services
-- **Customer messages:** Viber (SMS if no Viber) + email copy
-- **Owner notifications:** Viber + email copy
-- **Source:** Owner; PM suggestion, accepted by owner
+- **Customer messages:** email
+- **Owner notifications:** email
+- **Source:** Owner; PM suggestion, accepted by owner; Changed with the owner, 2026-12-03: email only, no Viber/SMS
 
 ### A-05 Payment Service
 - **Provider:** any common Ukrainian card payment service

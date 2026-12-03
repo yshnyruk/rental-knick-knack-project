@@ -14,7 +14,7 @@ A mobile-first website for a one-person business that rents out children's costu
 - Cancel or change their own bookings and orders, and return knick-knacks.
 
 **Owner:**
-- Receives Viber notifications.
+- Receives email notifications.
 - Sees who booked or ordered what.
 - Enters bookings received by phone or messenger.
 - Manages costumes, knick-knacks, amounts, and times.

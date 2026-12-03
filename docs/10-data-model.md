@@ -12,7 +12,7 @@
 | E-04 | Costume booking | One or more costumes for a chosen day | Costumes, each booked or canceled; day; customer; price, booking fee and deposit as of booking time; fee paid online or marked paid by the owner; **Status:** booked / picked up / finished / canceled / no-show |
 | E-05 | Knick-knack | A homemade item for sale | Price; weight (required); returnable or not; categories; stock quantity; up to six photos; description; **Status:** shown / hidden |
 | E-06 | Knick-knack order | A customer's order of knick-knacks | Number; items and quantities, each item cancelable; pickup or post; post service; delivery details; delivery charge; tracking number; total; payment method: online / cash on collection / cash on delivery with prepayment; date received; **Status:** placed / collected / sent / received / returned (parcel not collected) / canceled |
-| E-07 | Customer | A person who books or orders | Name; phone (required); email (optional); account or guest |
+| E-07 | Customer | A person who books or orders | Name; phone (required); email (required on the website, optional for owner-entered bookings); account (signs in by email code) or guest |
 | E-08 | Shop settings | The owner's single set of values | Costume price; booking fee; deposit; pickup time; return time; pickup address |
 | E-09 | Payment | Money paid or returned | Booking or order; type: booking fee / order payment / cash-on-delivery prepayment; amount; method; result; retries; flagged; **Status:** paid / refunded online / kept / returned personally by the owner |
 | E-10 | Return request | A request to return knick-knacks | Order; items and quantities; rejection reason; **Status:** requested / approved / rejected / items received / refunded |
