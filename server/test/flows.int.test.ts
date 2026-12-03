@@ -14,6 +14,7 @@ import { cancelUncollectedPickups, pollTracking } from '../src/services/orders.j
 import { processDueRefunds } from '../src/services/refunds.js';
 import { ZONE } from '../src/lib/time.js';
 import { encodeCallback } from '../src/integrations/payments/mockLiqpay.js';
+import { sha256 } from '../src/lib/crypto.js';
 
 let app: FastifyInstance;
 const day = (plus: number) => DateTime.now().setZone(ZONE).plus({ days: plus }).toISODate()!;
@@ -313,6 +314,14 @@ describe('access', () => {
     expect((await call('GET', '/admin/today', undefined, cookie)).status).toBe(200);
   });
 
+  it('an older customer session for the owner email becomes the owner session', async () => {
+    const c = await prisma.customer.create({ data: { name: 'Власниця', email: config.ownerEmail, hasAccount: true } });
+    await prisma.session.create({ data: { id: sha256('old-token'), role: 'CUSTOMER', customerId: c.id, expiresAt: new Date(Date.now() + 86400_000) } });
+    const cookie = 'nazva_session=old-token';
+    expect((await call('GET', '/me', undefined, cookie)).body.role).toBe('OWNER');
+    expect((await call('GET', '/admin/today', undefined, cookie)).status).toBe(200);
+  });
+
   it('sends the sign-in code by email only, case-insensitively', async () => {
     const code = await call('POST', '/auth/code', { email: '  Owner@Example.COM ', as: 'owner' });
     expect(code.status).toBe(200);
@@ -328,9 +337,11 @@ describe('access', () => {
     // Older codes in the last hour count toward the cap
     await prisma.otpCode.updateMany({ data: { createdAt: new Date(Date.now() - 60_000) } });
     await prisma.otpCode.createMany({
-      data: Array.from({ length: 4 }, () => ({ email: 'cap@example.com', codeHash: 'x', expiresAt: new Date(), createdAt: new Date(Date.now() - 60_000) })),
+      data: Array.from({ length: 9 }, () => ({ email: 'cap@example.com', codeHash: 'x', expiresAt: new Date(), createdAt: new Date(Date.now() - 60_000) })),
     });
-    expect((await call('POST', '/auth/code', { email: 'cap@example.com', as: 'customer' })).status).toBe(429);
+    const capped = await call('POST', '/auth/code', { email: 'cap@example.com', as: 'customer' });
+    expect(capped.status).toBe(429);
+    expect(capped.body.error.message).toMatch(/через \d+ хв/);
   });
 
   it('signing in claims guest bookings made with that email; a phone alone claims nothing', async () => {
