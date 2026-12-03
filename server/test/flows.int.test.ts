@@ -344,6 +344,46 @@ describe('access', () => {
     expect(capped.body.error.message).toMatch(/через \d+ хв/);
   });
 
+  it('payment IDs are unguessable and hand out the booking link only during checkout', async () => {
+    const [a] = await costumeIds();
+    const b = await book(day(5), [a]);
+    expect(b.paymentId).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect((await call('GET', `/payments/${b.paymentId}`)).body.bookingToken).toBe(b.token);
+    await prisma.payment.update({ where: { id: b.paymentId }, data: { createdAt: new Date(Date.now() - 25 * 3600_000) } });
+    const later = await call('GET', `/payments/${b.paymentId}`);
+    expect(later.status).toBe(200);
+    expect(later.body.bookingToken).toBeNull();
+  });
+
+  it('return photos upload only through a placed order link, capped per order', async () => {
+    const item = (await prisma.item.findFirstOrThrow({ where: { name: 'Свічки «Хвоя»' } })).id;
+    const o = await call('POST', '/orders', {
+      lines: [{ itemId: item, quantity: 1 }],
+      fulfilment: 'POST',
+      postService: 'NOVA_POST',
+      paymentMethod: 'ONLINE',
+      city: 'Львів',
+      branch: 'Відділення №12',
+      customer: { name: 'Олена', phone: '0671234567', email: 'o@example.com' },
+    });
+    const upload = (url: string) =>
+      app.inject({
+        method: 'POST',
+        url: `/api${url}`,
+        headers: { 'content-type': 'multipart/form-data; boundary=X' },
+        payload: '--X\r\nContent-Disposition: form-data; name="file"; filename="a.jpg"\r\nContent-Type: image/jpeg\r\n\r\nxx\r\n--X--\r\n',
+      });
+    expect((await upload('/return-photos')).statusCode).toBe(404); // old open route is gone
+    expect((await upload('/orders/nope/return-photos')).statusCode).toBe(404);
+    expect((await upload(`/orders/${o.body.token}/return-photos`)).statusCode).toBe(404); // not paid yet
+    await pay(o.body.paymentId);
+    const ok = await upload(`/orders/${o.body.token}/return-photos`);
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json().path).toMatch(/^\/uploads\/.+\.jpg$/);
+    for (let i = 1; i < 20; i++) await upload(`/orders/${o.body.token}/return-photos`);
+    expect((await upload(`/orders/${o.body.token}/return-photos`)).statusCode).toBe(429);
+  });
+
   it('signing in claims guest bookings made with that email; a phone alone claims nothing', async () => {
     const [a, b] = await costumeIds();
     await book(day(5), [a]); // guest, phone 0671234567, email o@example.com
@@ -372,6 +412,58 @@ describe('access', () => {
     // Profile: name and phone editable, the email stays
     const put = await call('PUT', '/me', { name: 'Олена К.', phone: '0509998877' }, owner);
     expect(put.body).toEqual({ name: 'Олена К.', phone: '+380509998877', email: 'o@example.com' });
+  });
+
+  it("a guest booking with someone's phone and another email can't take over their bookings", async () => {
+    const [a, b] = await costumeIds();
+    await pay((await book(day(5), [a])).paymentId); // victim: phone 0671234567, email o@example.com
+    const victim = await prisma.customer.findFirstOrThrow({ where: { email: 'o@example.com' } });
+
+    // Attacker books as a guest with the victim's phone and their own email, then signs in
+    const r = await call('POST', '/bookings', { date: day(6), costumeIds: [b], customer: { name: 'Чужий', phone: '0671234567', email: 'evil@example.com' } });
+    expect(r.status).toBe(200);
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: victim.id } })).email).toBe('o@example.com');
+    const evil = await customerCookie('evil@example.com');
+    const act = await call('GET', '/me/activity', undefined, evil);
+    expect(act.body.bookings).toEqual([]); // the victim's paid booking is not theirs
+    const evilAcc = await prisma.customer.findFirstOrThrow({ where: { email: 'evil@example.com' } });
+    expect(evilAcc.id).not.toBe(victim.id);
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: victim.id } })).hasAccount).toBe(false);
+  });
+
+  it('caps sign-in guesses per client address across many emails', async () => {
+    const verify = (ip: string, i: number) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/auth/verify',
+        headers: { 'x-forwarded-for': ip },
+        payload: { email: `spray${i}@example.com`, code: '000000', as: 'customer' },
+      });
+    for (let i = 0; i < 60; i++) expect((await verify('203.0.113.7', i)).statusCode).toBe(400); // no code: refused, but counted
+    const blocked = await verify('203.0.113.7', 60);
+    expect(blocked.statusCode).toBe(429);
+    expect(blocked.json().error.details.field).toBe('code');
+    expect((await verify('203.0.113.8', 0)).statusCode).toBe(400); // another client is unaffected
+  });
+
+  it('caps guesses per code even when they arrive in parallel, and uses a code once', async () => {
+    const { body } = await call('POST', '/auth/code', { email: 'race@example.com', as: 'customer' });
+    const wrong = body.devCode === '000000' ? '111111' : '000000';
+    const guesses = await Promise.all(
+      Array.from({ length: 25 }, () => call('POST', '/auth/verify', { email: 'race@example.com', code: wrong, as: 'customer' })),
+    );
+    expect(guesses.every((g) => g.status === 400)).toBe(true);
+    expect((await prisma.otpCode.findFirstOrThrow({ where: { email: 'race@example.com' } })).attempts).toBe(10);
+    // Out of guesses: even the right code is refused now
+    expect((await call('POST', '/auth/verify', { email: 'race@example.com', code: body.devCode, as: 'customer' })).status).toBe(400);
+
+    await prisma.otpCode.updateMany({ data: { createdAt: new Date(Date.now() - 60_000) } }); // past the resend wait
+    const fresh = await call('POST', '/auth/code', { email: 'race@example.com', as: 'customer' });
+    const both = await Promise.all(
+      [1, 2].map(() => call('POST', '/auth/verify', { email: 'race@example.com', code: fresh.body.devCode, as: 'customer' })),
+    );
+    expect(both.map((v) => v.status).sort()).toEqual([200, 400]);
+    expect(await prisma.session.count({ where: { customer: { email: 'race@example.com' } } })).toBe(1);
   });
 });
 

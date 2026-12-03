@@ -14,3 +14,4 @@ export const badRequest = (message: string, details?: unknown) => new AppError(4
 export const conflict = (code: string, message: string, details?: unknown) => new AppError(409, code, message, details);
 export const forbidden = (message = 'Немає доступу') => new AppError(403, 'forbidden', message);
 export const unauthorized = (message = 'Увійдіть, щоб продовжити') => new AppError(401, 'unauthorized', message);
+export const tooMany = (message: string) => new AppError(429, 'too_many', message);

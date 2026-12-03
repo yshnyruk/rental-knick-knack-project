@@ -2,6 +2,8 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes, randomInt, t
 import { config } from '../config.js';
 
 export const randomToken = (bytes = 24) => randomBytes(bytes).toString('base64url');
+/** Payment IDs are public (C-06 URL) and unlock the booking/order link, so they must be unguessable. */
+export const newPaymentId = () => randomToken(24);
 export const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 export const otpCode = () => String(randomInt(0, 1_000_000)).padStart(6, '0');
 
