@@ -69,20 +69,62 @@ export function CatalogPage() {
   );
 }
 
-// ---------- photos (≤ 6, first is the cover) ----------
+// ---------- photos (≤ 6, first is the cover — BR-49, FR-45) ----------
 
-function PhotoManager({ kind, id, photos, onChange }: { kind: 'costumes' | 'items'; id: string | null; photos: { id: string; url: string }[]; onChange: () => void }) {
+const MAX_PHOTOS = 6;
+
+/** Uploads files to a saved costume/item (at most what still fits under BR-49). */
+const uploadPhotos = (kind: 'costumes' | 'items', id: string, files: File[]) => {
+  const fd = new FormData();
+  files.forEach((f) => fd.append('file', f));
+  return api.post(`/admin/${kind}/${id}/photos`, fd);
+};
+
+const moved = <T,>(list: T[], from: number, to: number) => {
+  const next = [...list];
+  const [x] = next.splice(from, 1);
+  next.splice(to, 0, x);
+  return next;
+};
+
+/** Object URLs for picked files, revoked when the files change or the page closes. */
+function usePreviews(files: File[]) {
+  const [urls, setUrls] = useState<string[]>([]);
+  useEffect(() => {
+    const u = files.map((f) => URL.createObjectURL(f));
+    setUrls(u);
+    return () => u.forEach((x) => URL.revokeObjectURL(x));
+  }, [files]);
+  return urls;
+}
+
+/**
+ * Saved record (id set): photos upload, reorder and delete right away.
+ * New record (id null): picked files wait in `pending` and are uploaded by the editor right after the first save.
+ */
+function PhotoManager({ kind, id, photos, onChange, pending, onPending }: {
+  kind: 'costumes' | 'items';
+  id: string | null;
+  photos: { id: string; url: string }[];
+  onChange: () => void;
+  pending: File[];
+  onPending: (files: File[]) => void;
+}) {
   const fileRef = useRef<HTMLInputElement>(null);
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState<number | null>(null);
-  const upload = async (files: FileList | null) => {
-    if (!files || !id) return;
+  const previews = usePreviews(pending);
+  const saved = id !== null;
+  const slots = saved ? photos.map((p) => ({ key: p.id, url: p.url })) : pending.map((f, i) => ({ key: `${f.name}-${f.lastModified}-${i}`, url: previews[i] }));
+
+  const add = async (files: FileList | null) => {
+    if (!files) return;
+    const picked = Array.from(files).slice(0, MAX_PHOTOS - slots.length);
+    if (!saved) return onPending([...pending, ...picked]);
     setBusy(true);
     try {
-      const fd = new FormData();
-      Array.from(files).slice(0, 6 - photos.length).forEach((f) => fd.append('file', f));
-      await api.post(`/admin/${kind}/${id}/photos`, fd);
+      await uploadPhotos(kind, id, picked);
       onChange();
     } catch (e) {
       toast(e instanceof ApiError ? e.message : 'Не вдалося завантажити', true);
@@ -91,44 +133,40 @@ function PhotoManager({ kind, id, photos, onChange }: { kind: 'costumes' | 'item
     }
   };
   const reorder = async (from: number, to: number) => {
-    if (from === to || to < 0 || to >= photos.length) return;
-    const ids = photos.map((p) => p.id);
-    const [x] = ids.splice(from, 1);
-    ids.splice(to, 0, x);
-    await api.put(`/admin/${kind}/${id}/photos/order`, { ids });
+    if (from === to || to < 0 || to >= slots.length) return;
+    if (!saved) return onPending(moved(pending, from, to));
+    await api.put(`/admin/${kind}/${id}/photos/order`, { ids: moved(photos.map((p) => p.id), from, to) });
     onChange();
   };
-  const remove = async (pid: string) => {
-    await api.del(`/admin/photos/${pid}`);
+  const remove = async (i: number) => {
+    if (!saved) return onPending(pending.filter((_, k) => k !== i));
+    await api.del(`/admin/photos/${photos[i].id}`);
     onChange();
   };
   return (
     <div className="n-field">
       <span className="n-field__label">Фото · до 6, перше — обкладинка</span>
-      {!id ? <span className="n-field__hint">Збережіть, щоб додати фото.</span> : (
-        <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-            {photos.map((p, i) => (
-              <div key={p.id} className="photo ph-slot" draggable onDragStart={() => setDrag(i)} onDragOver={(e) => e.preventDefault()} onDrop={() => { if (drag !== null) reorder(drag, i); setDrag(null); }}>
-                <img src={p.url} alt={`Фото ${i + 1}`} />
-                {i === 0 && <span className="n-badge n-glass" style={{ left: 6, top: 6 }}>Обкладинка</span>}
-                <div style={{ position: 'absolute', left: 4, right: 4, bottom: 4, display: 'flex', justifyContent: 'space-between' }}>
-                  <button className="n-badge n-glass" style={{ position: 'static', pointerEvents: 'auto', border: 0, cursor: 'pointer' }} aria-label="Раніше" disabled={i === 0} onClick={() => reorder(i, i - 1)}><Icon name="back" sm /></button>
-                  <button className="n-badge n-glass" style={{ position: 'static', pointerEvents: 'auto', border: 0, cursor: 'pointer', color: 'var(--error)' }} aria-label="Видалити фото" onClick={() => remove(p.id)}><Icon name="close" sm /></button>
-                  <button className="n-badge n-glass" style={{ position: 'static', pointerEvents: 'auto', border: 0, cursor: 'pointer' }} aria-label="Пізніше" disabled={i === photos.length - 1} onClick={() => reorder(i, i + 1)}><Icon name="next" sm /></button>
-                </div>
-              </div>
-            ))}
-            {photos.length < 6 && (
-              <button className="ph-add" style={{ cursor: 'pointer' }} onClick={() => fileRef.current?.click()} disabled={busy} aria-label="Додати фото">
-                {busy ? <span className="n-spinner" /> : <Icon name="plus" />}
-              </button>
-            )}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+        {slots.map((p, i) => (
+          <div key={p.key} className="photo ph-slot" draggable onDragStart={() => setDrag(i)} onDragOver={(e) => e.preventDefault()} onDrop={() => { if (drag !== null) reorder(drag, i); setDrag(null); }}>
+            {p.url && <img src={p.url} alt={`Фото ${i + 1}`} />}
+            {i === 0 && <span className="n-badge n-glass" style={{ left: 6, top: 6 }}>Обкладинка</span>}
+            <div style={{ position: 'absolute', left: 4, right: 4, bottom: 4, display: 'flex', justifyContent: 'space-between' }}>
+              <button className="n-badge n-glass" style={{ position: 'static', pointerEvents: 'auto', border: 0, cursor: 'pointer' }} aria-label="Раніше" disabled={i === 0} onClick={() => reorder(i, i - 1)}><Icon name="back" sm /></button>
+              <button className="n-badge n-glass" style={{ position: 'static', pointerEvents: 'auto', border: 0, cursor: 'pointer', color: 'var(--error)' }} aria-label="Видалити фото" onClick={() => remove(i)}><Icon name="close" sm /></button>
+              <button className="n-badge n-glass" style={{ position: 'static', pointerEvents: 'auto', border: 0, cursor: 'pointer' }} aria-label="Пізніше" disabled={i === slots.length - 1} onClick={() => reorder(i, i + 1)}><Icon name="next" sm /></button>
+            </div>
           </div>
-          <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
-          {photos.length > 1 && <span className="n-field__hint">Перетягніть або змініть порядок стрілками</span>}
-        </>
-      )}
+        ))}
+        {slots.length < MAX_PHOTOS && (
+          <button className="ph-add" style={{ cursor: 'pointer' }} onClick={() => fileRef.current?.click()} disabled={busy} aria-label="Додати фото">
+            {busy ? <span className="n-spinner" /> : <Icon name="plus" />}
+          </button>
+        )}
+      </div>
+      <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
+      {slots.length > 1 && <span className="n-field__hint">Перетягніть або змініть порядок стрілками</span>}
+      {!saved && slots.length > 0 && <span className="n-field__hint">Фото завантажаться, коли ви збережете</span>}
     </div>
   );
 }
@@ -165,6 +203,9 @@ export function CostumeEditorPage() {
     enabled: !isNew,
   });
   const [f, setF] = useState({ name: '', description: '', ageMin: '', ageMax: '', heightMin: '', heightMax: '', categoryIds: [] as string[], pieces: [] as string[], shown: true });
+  const [pendingPhotos, setPendingPhotos] = useState<File[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const toast = useToast();
   const [piece, setPiece] = useState('');
   const [note, setNote] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -187,8 +228,17 @@ export function CostumeEditorPage() {
     const body = { name: f.name, description: f.description, ageMin: Number(f.ageMin), ageMax: Number(f.ageMax), heightMin: Number(f.heightMin), heightMax: Number(f.heightMax), categoryIds: f.categoryIds, pieces: f.pieces, shown: f.shown };
     const r = await run(() => (isNew ? api.post<{ id: string }>('/admin/costumes', body) : api.put(`/admin/costumes/${rawId}`, body)), 'Збережено');
     if (r) {
-      refresh();
-      if (isNew) nav(`/admin/costumes/${(r as { id: string }).id}`, { replace: true });
+      if (isNew) {
+        const newId = (r as { id: string }).id;
+        if (pendingPhotos.length) {
+          setUploading(true);
+          await uploadPhotos('costumes', newId, pendingPhotos).catch(() => toast('Костюм збережено, але фото не завантажились — додайте їх ще раз', true));
+          setUploading(false);
+          setPendingPhotos([]);
+        }
+        refresh();
+        nav(`/admin/costumes/${newId}`, { replace: true });
+      } else refresh();
     }
   };
 
@@ -196,11 +246,11 @@ export function CostumeEditorPage() {
     <main className="app app--bar">
       <TopBar back="/admin/catalog" title={isNew ? 'Новий костюм' : 'Костюм'} right={c ? <span className={`n-pill n-pill--${COSTUME_STATUS[c.status][1]}`}>{COSTUME_STATUS[c.status][0]}</span> : undefined} />
       <section className="pad sec stack">
-        <PhotoManager kind="costumes" id={isNew ? null : rawId!} photos={c?.photos ?? []} onChange={() => qc.invalidateQueries({ queryKey: ['admin', 'costume', rawId] })} />
+        <PhotoManager kind="costumes" id={isNew ? null : rawId!} photos={c?.photos ?? []} onChange={() => qc.invalidateQueries({ queryKey: ['admin', 'costume', rawId] })} pending={pendingPhotos} onPending={setPendingPhotos} />
         <Field label="Назва" id="c-n" error={errors.name}><TextInput id="c-n" value={f.name} onChange={(name) => setF({ ...f, name })} error={!!errors.name} /></Field>
         <Field label="Опис" id="c-d"><div className="n-input n-input--area"><textarea id="c-d" rows={4} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></div></Field>
         <CategoryPicker set="COSTUME" value={f.categoryIds} onChange={(categoryIds) => setF({ ...f, categoryIds })} />
-        <div className="grid2">
+        <div className="grid2 grid2--stack">
           <Field label="Вік, років" id="c-a" error={errors.age}>
             <div className="row"><TextInput id="c-a" inputMode="numeric" value={f.ageMin} onChange={(v) => setF({ ...f, ageMin: num(v) })} aria-label="Вік від" /><span>–</span><TextInput inputMode="numeric" value={f.ageMax} onChange={(v) => setF({ ...f, ageMax: num(v) })} aria-label="Вік до" /></div>
           </Field>
@@ -257,7 +307,7 @@ export function CostumeEditorPage() {
         </section>
       )}
 
-      <div className="fixed-bottom"><div className="n-actionbar n-glass"><button className="n-btn n-btn--primary n-btn--owner n-btn--block" disabled={busy} onClick={save}>Зберегти</button></div></div>
+      <div className="fixed-bottom"><div className="n-actionbar n-glass"><button className="n-btn n-btn--primary n-btn--owner n-btn--block" disabled={busy || uploading} onClick={save}>Зберегти</button></div></div>
     </main>
   );
 }
@@ -326,6 +376,9 @@ export function ItemEditorPage() {
   const qc = useQueryClient();
   const { run, busy } = useAction();
   const q = useQuery({ queryKey: ['admin', 'item', rawId], queryFn: () => api.get<Item>(`/admin/items/${rawId}`), enabled: !isNew });
+  const [pendingPhotos, setPendingPhotos] = useState<File[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const toast = useToast();
   const [f, setF] = useState({ name: '', description: '', price: '', unit: '', weight: '', stock: 0, returnable: true, shown: true, categoryIds: [] as string[] });
   const [errors, setErrors] = useState<Record<string, string>>({});
   useEffect(() => {
@@ -346,8 +399,17 @@ export function ItemEditorPage() {
     const body = { name: f.name, description: f.description, price: Number(f.price), unit: f.unit || null, weightKg, returnable: f.returnable, stock: f.stock, categoryIds: f.categoryIds, shown: f.shown };
     const r = await run(() => (isNew ? api.post<{ id: string }>('/admin/items', body) : api.put(`/admin/items/${rawId}`, body)), 'Збережено');
     if (r) {
-      qc.invalidateQueries({ queryKey: ['admin'] });
-      if (isNew) nav(`/admin/items/${(r as { id: string }).id}`, { replace: true });
+      if (isNew) {
+        const newId = (r as { id: string }).id;
+        if (pendingPhotos.length) {
+          setUploading(true);
+          await uploadPhotos('items', newId, pendingPhotos).catch(() => toast('Виріб збережено, але фото не завантажились — додайте їх ще раз', true));
+          setUploading(false);
+          setPendingPhotos([]);
+        }
+        qc.invalidateQueries({ queryKey: ['admin'] });
+        nav(`/admin/items/${newId}`, { replace: true });
+      } else qc.invalidateQueries({ queryKey: ['admin'] });
     }
   };
 
@@ -355,11 +417,11 @@ export function ItemEditorPage() {
     <main className="app app--bar">
       <TopBar back="/admin/catalog?tab=items" title={isNew ? 'Новий виріб' : 'Виріб'} />
       <section className="pad sec stack">
-        <PhotoManager kind="items" id={isNew ? null : rawId!} photos={q.data?.photos ?? []} onChange={() => qc.invalidateQueries({ queryKey: ['admin', 'item', rawId] })} />
+        <PhotoManager kind="items" id={isNew ? null : rawId!} photos={q.data?.photos ?? []} onChange={() => qc.invalidateQueries({ queryKey: ['admin', 'item', rawId] })} pending={pendingPhotos} onPending={setPendingPhotos} />
         <Field label="Назва" id="i-n" error={errors.name}><TextInput id="i-n" value={f.name} onChange={(name) => setF({ ...f, name })} error={!!errors.name} /></Field>
         <Field label="Опис" id="i-d"><div className="n-input n-input--area"><textarea id="i-d" rows={3} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></div></Field>
         <CategoryPicker set="ITEM" value={f.categoryIds} onChange={(categoryIds) => setF({ ...f, categoryIds })} />
-        <div className="grid2">
+        <div className="grid2 grid2--stack">
           <Field label="Ціна" id="i-p" error={errors.price}><TextInput id="i-p" inputMode="decimal" value={f.price} onChange={(v) => setF({ ...f, price: v.replace(/[^\d]/g, '').slice(0, 6) })} error={!!errors.price} suffix={<span className="n-meta">₴</span>} /></Field>
           <Field label="За одиницю" optional id="i-u"><TextInput id="i-u" value={f.unit} onChange={(unit) => setF({ ...f, unit })} placeholder="набір" /></Field>
         </div>
@@ -370,7 +432,7 @@ export function ItemEditorPage() {
         <div className="row-set"><span>Можна повернути за 14 днів<br /><span className="n-meta">Діє лише для нових замовлень</span></span><Toggle on={f.returnable} onChange={(returnable) => setF({ ...f, returnable })} label="Можна повернути" /></div>
         <div className="row-set"><span>Показувати в каталозі</span><Toggle on={f.shown} onChange={(shown) => setF({ ...f, shown })} label="Показувати в каталозі" /></div>
       </section>
-      <div className="fixed-bottom"><div className="n-actionbar n-glass"><button className="n-btn n-btn--primary n-btn--owner n-btn--block" disabled={busy} onClick={save}>Зберегти</button></div></div>
+      <div className="fixed-bottom"><div className="n-actionbar n-glass"><button className="n-btn n-btn--primary n-btn--owner n-btn--block" disabled={busy || uploading} onClick={save}>Зберегти</button></div></div>
     </main>
   );
 }
