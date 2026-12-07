@@ -5,9 +5,10 @@ import type { FullBooking, FullOrder } from '../services/changes.js';
 import { returnEligibility, returnWindowEnd } from '../services/returns.js';
 import { itemsTotal, orderTotal, returnRefund } from '../domain/orderMoney.js';
 import { getSettings } from '../services/settings.js';
+import type { BookingView, OrderView } from '../../../shared/wire.js';
 
 /** C-08 */
-export async function bookingView(b: FullBooking) {
+export async function bookingView(b: FullBooking): Promise<BookingView<Date>> {
   const photos = await prisma.photo.findMany({ where: { costumeId: { in: b.costumes.map((l) => l.costumeId) }, sortOrder: 0 } });
   const cover = new Map(photos.map((p) => [p.costumeId, p.path]));
   const pending = b.status === 'AWAITING_PAYMENT' ? await prisma.payment.findFirst({ where: { bookingId: b.id, status: 'PENDING' } }) : null;
@@ -52,7 +53,7 @@ export async function bookingView(b: FullBooking) {
 }
 
 /** C-16 */
-export async function orderView(o: FullOrder) {
+export async function orderView(o: FullOrder): Promise<OrderView<Date>> {
   const covers = await prisma.photo.findMany({ where: { itemId: { in: o.lines.map((l) => l.itemId) }, sortOrder: 0 } });
   const cover = new Map(covers.map((p) => [p.itemId, p.path]));
   const pending = o.status === 'AWAITING_PAYMENT' ? await prisma.payment.findFirst({ where: { orderId: o.id, status: 'PENDING' } }) : null;

@@ -10,6 +10,7 @@ import { basket } from '../lib/store';
 import { BOOKING_STATUS } from './BookingPages';
 import { ORDER_STATUS } from './OrderPages';
 import { ContactSheet } from './ContactSheet';
+import type { Activity } from '../../../shared/wire.js';
 
 /** C-18 search over costumes and knick-knacks (FR-04). */
 export function SearchPage() {
@@ -78,11 +79,6 @@ export function SearchPage() {
       )}
     </main>
   );
-}
-
-interface Activity {
-  bookings: { token: string; date: string; status: keyof typeof BOOKING_STATUS; costumes: string[] }[];
-  orders: { token: string; number: number; status: keyof typeof ORDER_STATUS; fulfilment: string; createdAt: string; items: string[]; total: number }[];
 }
 
 /** C-19 "Мої": account holders see everything; guests are pointed to their message link (FR-26). */

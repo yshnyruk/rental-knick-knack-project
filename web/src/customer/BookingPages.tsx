@@ -7,34 +7,9 @@ import { Icon } from '../components/Icon';
 import { Countdown, ErrorState, Loading, Photo, Sheet, TextInput, TopBar, useAction } from '../components/ui';
 import { addDays, ages, dayMonth, dayMonthWeekday, heights, money } from '../lib/format';
 import { ContactSheet } from './ContactSheet';
+import type { BookingView } from '../../../shared/wire.js';
 
-export interface BookingView {
-  token: string;
-  number: number;
-  date: string;
-  status: 'AWAITING_PAYMENT' | 'BOOKED' | 'PICKED_UP' | 'FINISHED' | 'CANCELED' | 'NO_SHOW';
-  source: 'WEBSITE' | 'OWNER';
-  customer: { name: string; phone: string; email: string | null };
-  price: number;
-  bookingFee: number;
-  deposit: number;
-  pickupTime: string;
-  returnTime: string;
-  pickupAddress: string;
-  plannedPickupSlot: string | null;
-  plannedReturnSlot: string | null;
-  feePaidBy: 'ONLINE' | 'OWNER_MARKED' | null;
-  holdExpiresAt: string | null;
-  pendingPaymentId: string | null;
-  canChange: boolean;
-  feeRefundable: boolean;
-  activeCount: number;
-  lines: {
-    id: string;
-    status: 'BOOKED' | 'CANCELED';
-    costume: { id: string; name: string; ageMin: number; ageMax: number; heightMin: number; heightMax: number; status: string; cover: string | null };
-  }[];
-}
+export type { BookingView };
 
 export const BOOKING_STATUS: Record<BookingView['status'], [string, string]> = {
   AWAITING_PAYMENT: ['Очікує оплати', 'warning'],
