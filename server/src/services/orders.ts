@@ -1,6 +1,6 @@
-import type { Actor, Customer, Item, Order, OrderLine, PostService } from '@prisma/client';
+import type { Actor, Order, PostService } from '@prisma/client';
 import { prisma, type Tx } from '../db.js';
-import { AppError, badRequest, conflict, notFound } from '../lib/errors.js';
+import { AppError, badRequest, conflict } from '../lib/errors.js';
 import { newPaymentId, randomToken } from '../lib/crypto.js';
 import { formatPhone } from '../lib/phone.js';
 import { now, pickupDeadline, kyiv } from '../lib/time.js';
@@ -17,21 +17,12 @@ import {
   type OrderMoneyState,
 } from '../domain/orderMoney.js';
 import { log } from './history.js';
-import { lockOrder } from './locks.js';
+import { changeOrder, loadOrder, type FullOrder } from './changes.js';
 import { Outbox, T, orderLink } from './messages.js';
 import { createRefund } from './refunds.js';
 import { getSettings } from './settings.js';
 import { upsertCustomer, type CustomerInput } from './customers.js';
 import { HOLD_MINUTES } from './bookings.js';
-
-export type FullOrder = Order & { customer: Customer; lines: (OrderLine & { item: Item })[] };
-const fullInclude = { customer: true, lines: { include: { item: true } } } as const;
-
-export async function loadOrder(db: Tx | typeof prisma, where: { id: string } | { accessToken: string }): Promise<FullOrder> {
-  const o = await db.order.findUnique({ where, include: fullInclude });
-  if (!o) throw notFound('Замовлення не знайдено');
-  return o;
-}
 
 export const moneyState = (o: FullOrder): OrderMoneyState => ({
   fulfilment: o.fulfilment,
@@ -192,8 +183,7 @@ async function queuePlaced(tx: Tx, o: FullOrder, out: Outbox) {
   );
 }
 
-export async function confirmOrderPaid(tx: Tx, orderId: string, out: Outbox) {
-  const o = await loadOrder(tx, { id: orderId });
+export async function confirmOrderPaid(tx: Tx, o: FullOrder, out: Outbox) {
   await tx.order.update({
     where: { id: o.id },
     data: {
@@ -228,10 +218,7 @@ export interface OrderCancelOptions {
 }
 
 export async function cancelOrder(orderId: string, cancel: Record<string, number> | 'ALL', opts: OrderCancelOptions) {
-  const out = new Outbox();
-  const res = await prisma.$transaction(async (tx) => {
-    await lockOrder(tx, orderId);
-    const o = await loadOrder(tx, { id: orderId });
+  return changeOrder(orderId, async (o, tx, out) => {
     if (opts.onlyIf && !opts.onlyIf(o)) throw conflict('changed', 'Замовлення вже змінилося.');
     if (!isCancelable(o)) {
       throw conflict('not_cancelable', o.status === 'SENT' ? 'Замовлення вже надіслано — скасувати не можна.' : 'Замовлення вже не можна скасувати.');
@@ -294,16 +281,12 @@ export async function cancelOrder(orderId: string, cancel: Record<string, number
     }
     return { refunded: outcome.refund, whole: outcome.wholeOrder };
   });
-  await out.flush();
-  return res;
 }
 
 // ---------- owner actions (BP-04, UC-11) ----------
 
 export async function markCollected(orderId: string) {
-  return prisma.$transaction(async (tx) => {
-    await lockOrder(tx, orderId);
-    const o = await loadOrder(tx, { id: orderId });
+  return changeOrder(orderId, async (o, tx) => {
     if (o.fulfilment !== 'PICKUP' || o.status !== 'PLACED') throw conflict('bad_status', 'Це замовлення не чекає на самовивіз');
     await tx.order.update({ where: { id: o.id }, data: { status: 'COLLECTED', receivedAt: new Date() } });
     await log(tx, 'ORDER', o.id, 'Видано', 'OWNER', { details: o.paymentMethod === 'CASH_ON_PICKUP' ? `отримано готівкою ${orderTotal(o) / 100} ₴` : undefined });
@@ -313,9 +296,7 @@ export async function markCollected(orderId: string) {
 export async function markSent(orderId: string, trackingNumber: string) {
   const ttn = trackingNumber.replace(/\s/g, '');
   if (!/^[A-Za-z0-9]{6,30}$/.test(ttn)) throw badRequest('Вкажіть номер для відстеження', { field: 'trackingNumber' });
-  const o = await prisma.$transaction(async (tx) => {
-    await lockOrder(tx, orderId);
-    const o = await loadOrder(tx, { id: orderId });
+  const o = await changeOrder(orderId, async (o, tx) => {
     if (o.fulfilment !== 'POST' || o.status !== 'PLACED') throw conflict('bad_status', 'Це замовлення не чекає на відправлення');
     await tx.order.update({ where: { id: o.id }, data: { status: 'SENT', sentAt: new Date(), trackingNumber: ttn } });
     await log(tx, 'ORDER', o.id, 'Надіслано', 'OWNER', { details: `ТТН ${ttn}` });
@@ -327,9 +308,7 @@ export async function markSent(orderId: string, trackingNumber: string) {
 
 /** Parcel never collected came back (BR-47). */
 export async function markParcelReturned(orderId: string) {
-  return prisma.$transaction(async (tx) => {
-    await lockOrder(tx, orderId);
-    const o = await loadOrder(tx, { id: orderId });
+  return changeOrder(orderId, async (o, tx) => {
     if (o.status !== 'SENT') throw conflict('bad_status', 'Позначити як повернуту можна лише надіслану посилку');
     for (const l of o.lines) {
       const q = activeQty(l);
@@ -383,9 +362,7 @@ export async function pollTracking() {
   for (const { id, trackingNumber } of sent) {
     try {
       if ((await post.status(trackingNumber!)) !== 'RECEIVED') continue;
-      await prisma.$transaction(async (tx) => {
-        await lockOrder(tx, id);
-        const o = await loadOrder(tx, { id });
+      await changeOrder(id, async (o, tx) => {
         if (o.status !== 'SENT' || o.trackingNumber !== trackingNumber) return;
         await tx.order.update({ where: { id }, data: { status: 'RECEIVED', receivedAt: new Date() } });
         await log(tx, 'ORDER', id, 'Отримано', 'SYSTEM', { details: 'за даними відстеження' });

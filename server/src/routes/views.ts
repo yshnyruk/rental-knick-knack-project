@@ -1,7 +1,8 @@
 import { prisma } from '../db.js';
 import { isBeforeDayStart } from '../lib/time.js';
-import { activeLines, type FullBooking } from '../services/bookings.js';
-import { orderTotal, isCancelable, type FullOrder } from '../services/orders.js';
+import { activeLines } from '../services/bookings.js';
+import { orderTotal, isCancelable } from '../services/orders.js';
+import type { FullBooking, FullOrder } from '../services/changes.js';
 import { returnEligibility, returnWindowEnd } from '../services/returns.js';
 import { itemsTotal } from '../domain/orderMoney.js';
 import { photoUrls } from './serialize.js';

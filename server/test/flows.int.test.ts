@@ -14,6 +14,7 @@ import { expireBookingHolds, markNoShows } from '../src/services/bookings.js';
 import { cancelUncollectedPickups, expireOrderHolds, pollTracking } from '../src/services/orders.js';
 import { processDueRefunds } from '../src/services/refunds.js';
 import { ZONE } from '../src/lib/time.js';
+import { changeBooking } from '../src/services/changes.js';
 import { encodeCallback } from '../src/integrations/payments/mockLiqpay.js';
 import { sha256 } from '../src/lib/crypto.js';
 
@@ -658,5 +659,27 @@ describe('colliding actions', () => {
     await prisma.mockParcel.create({ data: { trackingNumber: '20450000999999', service: 'NOVA_POST', state: 'RECEIVED' } });
     await whileLocked('Order', o.id, () => [pollTracking()], (tx) => tx.order.update({ where: { id: o.id }, data: { status: 'RETURNED' } }));
     expect((await prisma.order.findUniqueOrThrow({ where: { id: o.id } })).status).toBe('RETURNED');
+  });
+});
+
+describe('changing a booking or order', () => {
+  it('sends queued messages only once the change is committed', async () => {
+    const [a] = await costumeIds();
+    const { token } = await book(day(3), [a]);
+    const { id } = await prisma.booking.findUniqueOrThrow({ where: { accessToken: token } });
+    const cancelQuietly = (fail: boolean) =>
+      changeBooking(id, async (b, tx, out) => {
+        await tx.booking.update({ where: { id: b.id }, data: { status: 'CANCELED' } });
+        out.customer('MT-05', b.customer, 'test');
+        expect((await messages('MT-05')).length).toBe(0);
+        if (fail) throw new Error('rolled back');
+      });
+
+    await expect(cancelQuietly(true)).rejects.toThrow('rolled back');
+    expect((await prisma.booking.findUniqueOrThrow({ where: { id } })).status).toBe('AWAITING_PAYMENT');
+    expect((await messages('MT-05')).length).toBe(0);
+
+    await cancelQuietly(false);
+    expect((await messages('MT-05')).length).toBe(1);
   });
 });
