@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { api, qs } from '../api/client';
+import { api } from '../api/client';
 import { useShop, type Costume } from '../api/hooks';
 import { Icon } from '../components/Icon';
 import { Calendar } from '../components/Calendar';
