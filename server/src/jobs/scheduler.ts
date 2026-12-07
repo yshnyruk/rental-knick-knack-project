@@ -1,5 +1,6 @@
-import { expireBookingHolds, markNoShows } from '../services/bookings.js';
-import { cancelUncollectedPickups, expireOrderHolds, pollTracking } from '../services/orders.js';
+import { markNoShows } from '../services/bookings.js';
+import { cancelUncollectedPickups, pollTracking } from '../services/orders.js';
+import { expireHolds, withdrawDeadInvoices } from '../services/payments.js';
 import { processDueRefunds } from '../services/refunds.js';
 
 /**
@@ -7,7 +8,7 @@ import { processDueRefunds } from '../services/refunds.js';
  * For several API instances, move these to a single worker or use a Postgres advisory lock.
  */
 const JOBS: [name: string, everyMs: number, fn: () => Promise<unknown>][] = [
-  ['expire holds', 15_000, async () => { await expireBookingHolds(); await expireOrderHolds(); }],
+  ['expire holds', 15_000, async () => { await expireHolds(); await withdrawDeadInvoices(); }],
   ['refunds', 15_000, processDueRefunds],
   ['no-shows', 60_000, markNoShows],
   ['uncollected pickups', 60_000, cancelUncollectedPickups],

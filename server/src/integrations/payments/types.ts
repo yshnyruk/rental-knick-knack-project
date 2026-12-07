@@ -30,6 +30,8 @@ export interface CallbackResult {
   unpaid?: boolean;
   amount: number; // kopecks
   method: 'CARD' | 'APPLE_PAY' | 'GOOGLE_PAY';
+  /** When the invoice last changed; for a success, when it was paid. Absent = now. */
+  at?: Date;
 }
 
 export interface PaymentProvider {

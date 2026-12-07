@@ -1,19 +1,37 @@
 import { prisma } from '../db.js';
 import { config } from '../config.js';
-import { conflict, notFound } from '../lib/errors.js';
+import { AppError, conflict, notFound } from '../lib/errors.js';
 import { formatPhone } from '../lib/phone.js';
 import { formatDayUk } from '../lib/time.js';
 import { payments } from '../integrations/payments/index.js';
 import type { CallbackResult, Checkout } from '../integrations/payments/types.js';
-import { confirmBookingPaid } from './bookings.js';
-import { confirmOrderPaid } from './orders.js';
+import { cancelBookingLines, confirmBookingPaid } from './bookings.js';
+import { cancelOrder, confirmOrderPaid } from './orders.js';
 import { log } from './history.js';
 import { changeBooking, changeOrder, type Change, type FullBooking, type FullOrder } from './changes.js';
 import { T } from './messages.js';
 import { createRefund } from './refunds.js';
 
+/**
+ * The payment of a hold (BP-08, BR-28, BR-29, BR-54), for bookings and orders alike: starting it, recording
+ * what the provider reports, and ending the hold. Each payment has at most one invoice that can still be paid.
+ */
 const PAYMENT_TARGET = { booking: true, order: true } as const;
 const TOKEN_WINDOW_MS = 24 * 3600_000;
+/** How long past its end a hold is kept while the provider can't say whether it was paid. */
+const UNSURE_GRACE_MS = 3600_000;
+/** How long dead invoices are chased before giving up. */
+const WITHDRAW_FOR_MS = 3 * 24 * 3600_000;
+
+/** Makes an earlier invoice unpayable. A failed or expired one may refuse, which is fine; an unpaid one must not. */
+async function withdraw(r: CallbackResult) {
+  try {
+    await payments.withdrawCheckout(r.providerRef);
+  } catch (e) {
+    if (r.unpaid) throw e;
+    console.warn('invoice could not be withdrawn', r.providerRef, e);
+  }
+}
 
 /**
  * What the C-06 payment page shows. Amounts are fixed when payment starts (BR-54).
@@ -74,7 +92,7 @@ export async function startCheckout(paymentId: string): Promise<Checkout> {
     if (earlier && (earlier.status === 'success' || (earlier.status === 'pending' && !earlier.unpaid))) {
       return { mode: 'redirect', url: resultUrl };
     }
-    if (earlier?.unpaid) await payments.withdrawCheckout(p.providerRef);
+    if (earlier) await withdraw(earlier);
   }
 
   const { checkout, providerRef } = await payments.createCheckout({
@@ -105,12 +123,14 @@ export async function handlePaymentCallback(r: CallbackResult) {
     }
     if (r.amount !== p.amount) throw conflict('amount_mismatch', 'Payment amount mismatch');
 
+    const paidAt = r.at ?? new Date();
     await tx.payment.update({
       where: { id: p.id },
-      data: { status: 'PAID', method: r.method, providerRef: r.providerRef, paidAt: new Date() },
+      data: { status: 'PAID', method: r.method, providerRef: r.providerRef, paidAt },
     });
 
-    const stillHeld = target.status === 'AWAITING_PAYMENT' && target.holdExpiresAt && target.holdExpiresAt > new Date();
+    // What counts is when the money was paid, not when we heard of it.
+    const stillHeld = target.status === 'AWAITING_PAYMENT' && target.holdExpiresAt && paidAt <= target.holdExpiresAt;
     if (stillHeld) {
       if ('costumes' in target) await confirmBookingPaid(tx, target, out);
       else await confirmOrderPaid(tx, target, out);
@@ -134,4 +154,67 @@ export async function handlePaymentCallback(r: CallbackResult) {
   };
   if (ids.bookingId) await changeBooking(ids.bookingId, settle);
   else await changeOrder(ids.orderId!, settle);
+}
+
+// ---------- ending holds (scheduled) ----------
+
+interface Held {
+  id: string;
+  holdExpiresAt: Date | null;
+  payments: { providerRef: string | null }[];
+}
+
+const lapsed = (t: { status: string; holdExpiresAt: Date | null }) => t.status === 'AWAITING_PAYMENT' && !!t.holdExpiresAt && t.holdExpiresAt < new Date();
+
+/** Asks the provider before canceling, so a payment whose callback never came isn't lost. */
+async function endHold(target: Held, cancel: () => Promise<unknown>) {
+  try {
+    for (const { providerRef } of target.payments) {
+      if (!providerRef) continue;
+      const r = await payments.fetchStatus(providerRef).catch((e) => {
+        console.error('payment status check failed', providerRef, e);
+        return 'unreachable' as const;
+      });
+      const unsure = r === 'unreachable' || (r?.status === 'pending' && !r.unpaid);
+      if (unsure && Date.now() - target.holdExpiresAt!.getTime() < UNSURE_GRACE_MS) return;
+      // Confirms a payment made in time; refunds a late one.
+      if (r !== 'unreachable' && r?.status === 'success') await handlePaymentCallback(r);
+    }
+    await cancel();
+  } catch (e) {
+    // AppError: it changed since it was listed (paid, or canceled by hand), so there is nothing to do.
+    if (!(e instanceof AppError) || e.code === 'amount_mismatch') console.error('ending the hold failed', target.id, e);
+  }
+}
+
+/** Unpaid bookings and orders are canceled once their hold ends (BR-28). */
+export async function expireHolds() {
+  const where = { status: 'AWAITING_PAYMENT', holdExpiresAt: { lt: new Date() } } as const;
+  const include = { payments: { where: { status: 'PENDING' } } } as const;
+  const bookings = await prisma.booking.findMany({ where, include });
+  const orders = await prisma.order.findMany({ where, include });
+  const opts = { actor: 'SYSTEM', reason: 'Не сплачено за 20 хвилин', onlyIf: lapsed } as const;
+  for (const b of bookings) await endHold(b, () => cancelBookingLines(b.id, 'ALL', { ...opts, refundOverride: false }));
+  for (const o of orders) await endHold(o, () => cancelOrder(o.id, 'ALL', opts));
+}
+
+/**
+ * Invoices of canceled or expired payments must not stay payable. If one turns out to be paid after all,
+ * it is recorded and so refunded (BR-29). providerRef is cleared once there is nothing left to do.
+ */
+export async function withdrawDeadInvoices() {
+  const dead = await prisma.payment.findMany({
+    where: { status: 'EXPIRED', providerRef: { not: null }, createdAt: { gt: new Date(Date.now() - WITHDRAW_FOR_MS) } },
+  });
+  for (const p of dead) {
+    try {
+      const r = await payments.fetchStatus(p.providerRef!);
+      if (r?.status === 'success') await handlePaymentCallback(r);
+      if (r?.status === 'success' || (r?.status === 'pending' && !r.unpaid)) continue;
+      if (r) await withdraw(r);
+      await prisma.payment.updateMany({ where: { id: p.id, status: 'EXPIRED' }, data: { providerRef: null } });
+    } catch (e) {
+      console.error('withdrawing an invoice failed', p.id, e);
+    }
+  }
 }

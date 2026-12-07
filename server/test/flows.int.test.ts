@@ -10,8 +10,9 @@ import { buildApp } from '../src/app.js';
 import { prisma } from '../src/db.js';
 import { config } from '../src/config.js';
 import { seed } from '../prisma/seed.js';
-import { expireBookingHolds, markNoShows } from '../src/services/bookings.js';
-import { cancelUncollectedPickups, expireOrderHolds, pollTracking } from '../src/services/orders.js';
+import { markNoShows } from '../src/services/bookings.js';
+import { cancelUncollectedPickups, pollTracking } from '../src/services/orders.js';
+import { expireHolds, handlePaymentCallback, withdrawDeadInvoices } from '../src/services/payments.js';
 import { processDueRefunds } from '../src/services/refunds.js';
 import { ZONE } from '../src/lib/time.js';
 import { changeBooking } from '../src/services/changes.js';
@@ -101,7 +102,7 @@ describe('costume booking', () => {
     const [a] = await costumeIds();
     const { token, paymentId } = await book(day(2), [a]);
     await prisma.booking.update({ where: { accessToken: token }, data: { holdExpiresAt: new Date(Date.now() - 1000) } });
-    await expireBookingHolds();
+    await expireHolds();
     expect((await call('GET', `/bookings/${token}`)).body.status).toBe('CANCELED');
 
     await pay(paymentId);
@@ -559,6 +560,13 @@ describe('paying through a hosted invoice', () => {
     expect((await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } })).providerRef).toBe('inv-2');
   });
 
+  it('withdraws a failed invoice too, which the bank page could still retry', async () => {
+    const { press, withdraw, earlier, state } = await started();
+    earlier.result = state('failure');
+    expect((await press()).body.url).toBe('https://bank/inv-2');
+    expect(withdraw).toHaveBeenCalledWith('inv-1');
+  });
+
   it('never offers a second charge while the first is processing or already paid', async () => {
     const { press, create, earlier, state, paymentId, token } = await started();
     earlier.result = state('pending', false);
@@ -634,6 +642,107 @@ describe('refunds', () => {
     await processDueRefunds();
     expect((await prisma.returnRequest.findUniqueOrThrow({ where: { id: rr.body.id } })).status).toBe('REFUNDED');
     expect(await prisma.changeLog.count({ where: { entityId: rr.body.id, action: 'Кошти повернено', actor: 'SYSTEM' } })).toBe(1);
+  });
+});
+
+describe('a hold and its payment', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  async function unpaid(costumes = 1) {
+    const ids = await costumeIds();
+    const { token, paymentId } = await book(day(5), ids.slice(0, costumes));
+    const b = await prisma.booking.findUniqueOrThrow({ where: { accessToken: token }, include: { costumes: true } });
+    return { ...b, paymentId };
+  }
+  const status = async (id: string) => (await prisma.booking.findUniqueOrThrow({ where: { id } })).status;
+  const holdEndedAgo = (id: string, ms: number) => prisma.booking.update({ where: { id }, data: { holdExpiresAt: new Date(Date.now() - ms) } });
+
+  /** A booking whose invoice the bank reports as `state`, without any callback having arrived. */
+  async function invoiced(state: Partial<CallbackResult> | 'unreachable') {
+    const b = await unpaid();
+    await prisma.payment.update({ where: { id: b.paymentId }, data: { providerRef: 'inv-1' } });
+    const { amount } = await prisma.payment.findUniqueOrThrow({ where: { id: b.paymentId } });
+    const result = (s: Partial<CallbackResult>): CallbackResult => ({ reference: b.paymentId, providerRef: 'inv-1', status: 'pending', amount, method: 'CARD', ...s });
+    const ask = vi.spyOn(payments, 'fetchStatus').mockImplementation(async () => {
+      if (state === 'unreachable') throw new Error('ECONNRESET');
+      return result(state);
+    });
+    const withdraw = vi.spyOn(payments, 'withdrawCheckout').mockResolvedValue();
+    return { ...b, ask, withdraw, result };
+  }
+
+  it('can only be paid or canceled whole while unpaid (BR-54)', async () => {
+    const b = await unpaid(2);
+    const part = await call('POST', `/bookings/${b.accessToken}/cancel`, { lineIds: [b.costumes[0].id] });
+    expect([part.status, part.body.error.code]).toEqual([409, 'unpaid_partial']);
+
+    const item = await prisma.item.findFirstOrThrow({ where: { name: 'Керамічний ангел' } });
+    const o = await call('POST', '/orders', { lines: [{ itemId: item.id, quantity: 2 }], fulfilment: 'PICKUP', paymentMethod: 'ONLINE', customer: { name: 'Олег', phone: '0631112233', email: 'oleh@example.com' } });
+    const line = await prisma.orderLine.findFirstOrThrow();
+    expect((await call('POST', `/orders/${o.body.token}/cancel`, { lines: { [line.id]: 1 } })).status).toBe(409);
+  });
+
+  it('canceled by hand while unpaid is confirmed by MT-05 (FR-59)', async () => {
+    const b = await unpaid();
+    expect((await call('POST', `/bookings/${b.accessToken}/cancel`, { lineIds: 'ALL' })).status).toBe(200);
+    expect((await messages('MT-05')).length).toBe(1);
+  });
+
+  it('expiring without a payment stays silent and withdraws the invoice', async () => {
+    const b = await invoiced({ unpaid: true });
+    await holdEndedAgo(b.id, 1000);
+    await expireHolds();
+    expect(await status(b.id)).toBe('CANCELED');
+    expect((await messages('MT-05')).length).toBe(0);
+    await withdrawDeadInvoices();
+    await withdrawDeadInvoices();
+    expect(b.withdraw).toHaveBeenCalledTimes(1);
+    expect(b.withdraw).toHaveBeenCalledWith('inv-1');
+  });
+
+  it('is confirmed if the bank says it was paid in time, though no callback came', async () => {
+    const b = await invoiced({ status: 'success', at: new Date(Date.now() - 60_000) });
+    await holdEndedAgo(b.id, 1000);
+    await expireHolds();
+    expect(await status(b.id)).toBe('BOOKED');
+    expect(await prisma.refund.count()).toBe(0);
+  });
+
+  it('is canceled and refunded if it was paid too late (BR-29)', async () => {
+    const b = await invoiced({ status: 'success', at: new Date() });
+    await holdEndedAgo(b.id, 60_000);
+    await expireHolds();
+    expect(await status(b.id)).toBe('CANCELED');
+    expect((await prisma.refund.findFirstOrThrow()).reason).toBe('LATE_PAYMENT');
+  });
+
+  it('is confirmed by a callback that arrives late for a payment made in time', async () => {
+    const b = await invoiced({ status: 'success' });
+    await holdEndedAgo(b.id, 1000);
+    await handlePaymentCallback(b.result({ status: 'success', at: new Date(Date.now() - 60_000) }));
+    expect(await status(b.id)).toBe('BOOKED');
+  });
+
+  for (const [name, state] of [['the payment is still processing', { unpaid: false }], ['the bank is unreachable', 'unreachable']] as const) {
+    it(`is kept while ${name}, for an hour`, async () => {
+      const b = await invoiced(state);
+      await holdEndedAgo(b.id, 50 * 60_000);
+      await expireHolds();
+      expect(await status(b.id)).toBe('AWAITING_PAYMENT');
+      await holdEndedAgo(b.id, 61 * 60_000);
+      await expireHolds();
+      expect(await status(b.id)).toBe('CANCELED');
+    });
+  }
+
+  it('refunds a payment found on a canceled booking whose callback was lost', async () => {
+    const b = await invoiced({ status: 'success', at: new Date() });
+    expect((await call('POST', `/bookings/${b.accessToken}/cancel`, { lineIds: 'ALL' })).status).toBe(200);
+    await withdrawDeadInvoices();
+    expect((await prisma.refund.findFirstOrThrow()).reason).toBe('LATE_PAYMENT');
+    expect(b.withdraw).not.toHaveBeenCalled();
   });
 });
 
@@ -730,7 +839,7 @@ describe('colliding actions', () => {
   it('hold expiry leaves a booking that was paid in the meantime', async () => {
     const b = await booking(day(3), false);
     await prisma.booking.update({ where: { id: b.id }, data: { holdExpiresAt: new Date(Date.now() - 1000) } });
-    await whileLocked('Booking', b.id, () => [expireBookingHolds()], (tx) =>
+    await whileLocked('Booking', b.id, () => [expireHolds()], (tx) =>
       tx.booking.update({ where: { id: b.id }, data: { status: 'BOOKED', holdExpiresAt: null } }),
     );
     expect((await prisma.booking.findUniqueOrThrow({ where: { id: b.id } })).status).toBe('BOOKED');
@@ -739,7 +848,7 @@ describe('colliding actions', () => {
   it('hold expiry leaves an order that was paid in the meantime', async () => {
     const o = await pickupOrder(false);
     await prisma.order.update({ where: { id: o.id }, data: { holdExpiresAt: new Date(Date.now() - 1000) } });
-    await whileLocked('Order', o.id, () => [expireOrderHolds()], (tx) =>
+    await whileLocked('Order', o.id, () => [expireHolds()], (tx) =>
       tx.order.update({ where: { id: o.id }, data: { status: 'PLACED', holdExpiresAt: null } }),
     );
     expect((await prisma.order.findUniqueOrThrow({ where: { id: o.id } })).status).toBe('PLACED');

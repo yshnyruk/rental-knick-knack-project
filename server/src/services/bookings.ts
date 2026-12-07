@@ -1,6 +1,6 @@
 import { Prisma, type Settings, type Actor, type Booking, type Costume } from '@prisma/client';
 import { prisma, type Tx } from '../db.js';
-import { AppError, badRequest, conflict, notFound } from '../lib/errors.js';
+import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { newPaymentId, randomToken } from '../lib/crypto.js';
 import { formatPhone } from '../lib/phone.js';
 import { formatDayUk, isBeforeDayStart, isBookableDay, now, todayIso } from '../lib/time.js';
@@ -195,9 +195,11 @@ export async function cancelBookingLines(bookingId: string, lineIds: string[] | 
     const active = activeLines(b);
     const targets = lineIds === 'ALL' ? active : active.filter((l) => lineIds.includes(l.id));
     if (targets.length === 0) throw badRequest('Немає костюмів для скасування');
+    const whole = targets.length === active.length;
+    // A payment that has started keeps its amount (BR-54), so an unpaid booking can't shrink.
+    if (!whole && b.status === 'AWAITING_PAYMENT') throw conflict('unpaid_partial', 'Спочатку сплатіть бронювання або скасуйте його повністю.');
 
     for (const l of targets) await releaseLine(tx, l.id);
-    const whole = targets.length === active.length;
 
     // Booking fee: refunded before the booked day starts (BR-20) — unless the owner decides otherwise.
     const feePaid = b.status === 'BOOKED';
@@ -223,18 +225,13 @@ export async function cancelBookingLines(bookingId: string, lineIds: string[] | 
       if (b.status === 'AWAITING_PAYMENT') {
         await tx.payment.updateMany({ where: { bookingId: b.id, status: 'PENDING' }, data: { status: 'EXPIRED' } });
       }
-    } else if (b.status === 'AWAITING_PAYMENT') {
-      // Unpaid booking shrank: the pending payment covers the remaining costumes only.
-      await tx.payment.updateMany({
-        where: { bookingId: b.id, status: 'PENDING' },
-        data: { amount: b.bookingFee * (active.length - targets.length) },
-      });
     }
     await log(tx, 'BOOKING', b.id, whole ? 'Скасовано все бронювання' : `Скасовано: ${names(targets)}`, opts.actor, {
       reason: opts.reason,
       details: amount > 0 ? `повернення ${amount / 100} ₴` : 'без повернення коштів',
     });
-    if (b.status === 'BOOKED' || b.source === 'OWNER') {
+    // Every cancellation is confirmed (FR-59), except an unpaid website hold running out.
+    if (b.status === 'BOOKED' || b.source === 'OWNER' || opts.actor !== 'SYSTEM') {
       out.customer('MT-05', b.customer, T.mt05({ name: b.customer.name, what, refund: amount, link: bookingLink(b.accessToken) }));
     }
     return { refunded: amount, whole };
@@ -328,23 +325,6 @@ export async function takeOutOfRental(costumeId: string) {
 }
 
 // ---------- scheduled (BR-17, BR-28) ----------
-
-export async function expireBookingHolds() {
-  const isExpired = (b: Booking) => b.status === 'AWAITING_PAYMENT' && !!b.holdExpiresAt && b.holdExpiresAt < new Date();
-  const expired = await prisma.booking.findMany({
-    where: { status: 'AWAITING_PAYMENT', holdExpiresAt: { lt: new Date() } },
-    select: { id: true },
-  });
-  for (const { id } of expired) {
-    try {
-      await cancelBookingLines(id, 'ALL', { actor: 'SYSTEM', refundOverride: false, reason: 'Не сплачено за 20 хвилин', onlyIf: isExpired });
-    } catch (e) {
-      // AppError: the booking changed since it was listed, so there is nothing to do.
-      if (!(e instanceof AppError)) console.error('hold expiry failed for booking', id, e);
-    }
-  }
-  return expired.length;
-}
 
 export async function markNoShows() {
   const due = await prisma.booking.findMany({ where: { status: 'BOOKED', date: { lt: todayIso() } }, select: { id: true } });

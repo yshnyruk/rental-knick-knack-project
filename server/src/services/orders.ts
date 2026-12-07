@@ -230,6 +230,9 @@ export async function cancelOrder(orderId: string, cancel: Record<string, number
     const svc = o.postService;
     const outcome = cancelLines(unpaid ? { ...state, paymentMethod: 'CASH_ON_PICKUP' } : state, cancel, (w) => (svc ? post.rate(svc, w) : 0));
 
+    // A payment that has started keeps its amount (BR-54), so an unpaid order can't shrink.
+    if (unpaid && !outcome.wholeOrder) throw conflict('unpaid_partial', 'Спочатку сплатіть замовлення або скасуйте його повністю.');
+
     const canceledNow: { line: FullOrder['lines'][number]; qty: number }[] = [];
     for (const l of o.lines) {
       const qty = outcome.newCanceled[l.id] - l.canceledQty;
@@ -249,17 +252,7 @@ export async function cancelOrder(orderId: string, cancel: Record<string, number
         ...(outcome.wholeOrder ? { status: 'CANCELED', holdExpiresAt: null, cancelReason: opts.reason ?? null } : {}),
       },
     });
-    if (unpaid) {
-      if (outcome.wholeOrder) {
-        await tx.payment.updateMany({ where: { orderId: o.id, status: 'PENDING' }, data: { status: 'EXPIRED' } });
-      } else {
-        // the pending payment shrinks with the order
-        const after = o.lines.map((l) => ({ ...l, canceledQty: outcome.newCanceled[l.id] }));
-        const due = amountDueOnline(o.paymentMethod, itemsTotal(after), outcome.newDeliveryCharge);
-        await tx.payment.updateMany({ where: { orderId: o.id, status: 'PENDING' }, data: { amount: due } });
-        if (o.paymentMethod === 'CASH_ON_DELIVERY') await tx.order.update({ where: { id: o.id }, data: { prepayment: due } });
-      }
-    }
+    if (unpaid) await tx.payment.updateMany({ where: { orderId: o.id, status: 'PENDING' }, data: { status: 'EXPIRED' } });
     const what = `замовлення №${o.number}` + (outcome.wholeOrder ? '' : `: ${itemsText(canceledNow.map((c) => ({ name: c.line.name, quantity: c.qty })))}`);
     if (outcome.refund > 0) {
       const p = await paidPayment(tx, o.id);
@@ -342,11 +335,6 @@ async function cancelDue(due: { id: string }[], reason: string, onlyIf: (o: Full
     }
   }
   return due.length;
-}
-
-export async function expireOrderHolds() {
-  const due = await prisma.order.findMany({ where: { status: 'AWAITING_PAYMENT', holdExpiresAt: { lt: new Date() } }, select: { id: true } });
-  return cancelDue(due, 'Не сплачено за 20 хвилин', (o) => o.status === 'AWAITING_PAYMENT' && !!o.holdExpiresAt && o.holdExpiresAt < new Date());
 }
 
 /** Pickup orders not collected within 3 days are canceled and refunded (BR-24). */
