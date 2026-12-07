@@ -17,7 +17,8 @@ export type FullOrder = Order & { customer: Customer; lines: (OrderLine & { item
 type Where = { id: string } | { accessToken: string };
 
 export async function loadBooking(db: Db, where: Where): Promise<FullBooking> {
-  const b = await db.booking.findUnique({ where, include: { customer: true, costumes: { include: { costume: true } } } });
+  // Lines in the order they were booked; without it Postgres may reorder them after a swap. IDs grow with creation.
+  const b = await db.booking.findUnique({ where, include: { customer: true, costumes: { include: { costume: true }, orderBy: { id: 'asc' } } } });
   if (!b) throw notFound('Бронювання не знайдено');
   return b;
 }
