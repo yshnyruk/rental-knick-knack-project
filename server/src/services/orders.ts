@@ -22,6 +22,7 @@ import { Outbox, T, orderLink } from './messages.js';
 import { createRefund } from './refunds.js';
 import { getSettings } from './settings.js';
 import { upsertCustomer, type CustomerInput } from './customers.js';
+import { reserve, restock, writeOff } from './stock.js';
 import { HOLD_MINUTES } from './bookings.js';
 
 export const moneyState = (o: FullOrder): OrderMoneyState => ({
@@ -102,11 +103,8 @@ export async function createOrder(input: CreateOrderInput) {
   const out = new Outbox();
   const res = await prisma.$transaction(async (tx) => {
     const q = await quote(tx, input);
-    // Stock goes down when ordered (BR-10); a conditional update makes overselling impossible.
-    for (const l of q.lines) {
-      const r = await tx.item.updateMany({ where: { id: l.item.id, stock: { gte: l.quantity } }, data: { stock: { decrement: l.quantity } } });
-      if (r.count === 0) throw conflict('sold_out', `«${l.item.name}» — залишилось менше, ніж ви обрали`, { itemId: l.item.id });
-    }
+    // Stock goes down when ordered (BR-10)
+    for (const l of q.lines) await reserve(tx, l.item, l.quantity);
     const customer = await upsertCustomer(tx, input.customer, input.sessionCustomerId);
     const due = amountDueOnline(input.paymentMethod, q.itemsTotal, q.deliveryCharge);
     const placedNow = due === 0;
@@ -239,8 +237,8 @@ export async function cancelOrder(orderId: string, cancel: Record<string, number
       if (qty <= 0) continue;
       canceledNow.push({ line: l, qty });
       await tx.orderLine.update({ where: { id: l.id }, data: { canceledQty: outcome.newCanceled[l.id] } });
-      if (opts.stockWasWrong) await tx.item.update({ where: { id: l.itemId }, data: { stock: 0 } });
-      else await tx.item.update({ where: { id: l.itemId }, data: { stock: { increment: qty } } });
+      if (opts.stockWasWrong) await writeOff(tx, l.itemId);
+      else await restock(tx, l.itemId, qty);
     }
     if (canceledNow.length === 0) throw badRequest('Нічого не обрано для скасування');
 
@@ -307,7 +305,7 @@ export async function markParcelReturned(orderId: string) {
     if (o.status !== 'SENT') throw conflict('bad_status', 'Позначити як повернуту можна лише надіслану посилку');
     for (const l of o.lines) {
       const q = activeQty(l);
-      if (q > 0) await tx.item.update({ where: { id: l.itemId }, data: { stock: { increment: q } } });
+      if (q > 0) await restock(tx, l.itemId, q);
     }
     const refund = parcelReturnedRefund(moneyState(o));
     const p = await paidPayment(tx, o.id);

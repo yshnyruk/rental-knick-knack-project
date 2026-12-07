@@ -388,10 +388,13 @@ export function ItemEditorPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   // Fill the form once per record, so a refetch after a photo change can't overwrite unsaved edits (see CostumeEditorPage).
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  // The count the form started from: the server leaves an untouched count alone (orders may have moved it).
+  const [stockSeen, setStockSeen] = useState(0);
   useEffect(() => {
     const i = q.data;
     if (!i || loadedFor === rawId) return;
     setLoadedFor(rawId!);
+    setStockSeen(i.stock);
     setF({ name: i.name, description: i.description, price: String(i.price / 100), unit: i.unit ?? '', weight: String(i.weightGrams / 1000).replace('.', ','), stock: i.stock, returnable: i.returnable, shown: i.status === 'SHOWN', categoryIds: i.categoryIds });
   }, [q.data, rawId, loadedFor]);
   if (!isNew && q.isLoading) return <Loading />;
@@ -406,7 +409,21 @@ export function ItemEditorPage() {
     setErrors(e);
     if (Object.keys(e).length) return;
     const body = { name: f.name, description: f.description, price: Number(f.price), unit: f.unit || null, weightKg, returnable: f.returnable, stock: f.stock, categoryIds: f.categoryIds, shown: f.shown };
-    const r = await run(() => (isNew ? api.post<{ id: string }>('/admin/items', body) : api.put(`/admin/items/${rawId}`, body)), 'Збережено');
+    const showStock = (stock: number) => {
+      setStockSeen(stock);
+      setF((x) => ({ ...x, stock }));
+    };
+    const update = async () => {
+      try {
+        const saved = await api.put<{ stock: number }>(`/admin/items/${rawId}`, { ...body, stockSeen });
+        showStock(saved.stock);
+        return saved;
+      } catch (err) {
+        if (err instanceof ApiError && err.code === 'stock_changed') showStock(err.details.stock);
+        throw err;
+      }
+    };
+    const r = await run<{ id?: string; stock?: number }>(() => (isNew ? api.post<{ id: string }>('/admin/items', body) : update()), 'Збережено');
     if (r) {
       if (isNew) {
         const newId = (r as { id: string }).id;
