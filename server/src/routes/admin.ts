@@ -20,6 +20,7 @@ import { cancelOrder, markCollected, markParcelReturned, markSent } from '../ser
 import { loadBooking, loadOrder } from '../services/changes.js';
 import { decideReturn, markCashReturned, markItemsReceived, revealCard } from '../services/returns.js';
 import { markReturnedPersonally } from '../services/refunds.js';
+import { recount } from '../services/stock.js';
 import { historyOf } from '../services/history.js';
 import { getSettings } from '../services/settings.js';
 import { deletePhoto, savePhoto } from '../integrations/storage/local.js';
@@ -534,6 +535,8 @@ export async function adminRoutes(app: FastifyInstance) {
       .max(30),
     returnable: z.boolean(),
     stock: z.number().int().min(0).max(100000),
+    /** Updates only: the count the editor was opened with (see services/stock.ts). */
+    stockSeen: z.number().int().min(0).optional(),
     categoryIds: z.array(z.string()).default([]),
     shown: z.boolean().default(true),
   });
@@ -544,25 +547,25 @@ export async function adminRoutes(app: FastifyInstance) {
     unit: b.unit || null,
     weightGrams: Math.round(b.weightKg * 1000),
     returnable: b.returnable, // affects only new orders: lines keep a snapshot (BR-51)
-    stock: b.stock,
     status: b.shown ? ('SHOWN' as const) : ('HIDDEN' as const),
   });
 
   app.post('/items', async (req) => {
     const b = itemBody.parse(req.body);
     await checkCategories(b.categoryIds, 'ITEM');
-    const i = await prisma.item.create({ data: { ...itemData(b), categories: { create: b.categoryIds.map((categoryId) => ({ categoryId })) } } });
+    const i = await prisma.item.create({ data: { ...itemData(b), stock: b.stock, categories: { create: b.categoryIds.map((categoryId) => ({ categoryId })) } } });
     return { id: i.id };
   });
   app.put('/items/:id', async (req) => {
     const { id } = req.params as { id: string };
     const b = itemBody.parse(req.body);
     await checkCategories(b.categoryIds, 'ITEM');
-    await prisma.$transaction([
-      prisma.itemCategory.deleteMany({ where: { itemId: id } }),
-      prisma.item.update({ where: { id }, data: { ...itemData(b), categories: { create: b.categoryIds.map((categoryId) => ({ categoryId })) } } }),
-    ]);
-    return { ok: true };
+    return prisma.$transaction(async (tx) => {
+      await recount(tx, id, b.stockSeen, b.stock);
+      await tx.itemCategory.deleteMany({ where: { itemId: id } });
+      const { stock } = await tx.item.update({ where: { id }, data: { ...itemData(b), categories: { create: b.categoryIds.map((categoryId) => ({ categoryId })) } } });
+      return { stock };
+    });
   });
 
   // ---------- photos (up to six, first is the cover — BR-49) ----------

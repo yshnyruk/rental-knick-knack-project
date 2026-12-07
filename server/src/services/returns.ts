@@ -9,6 +9,7 @@ import { changeOrder, loadOrder, type Change, type FullOrder } from './changes.j
 import { T } from './messages.js';
 import { createRefund } from './refunds.js';
 import { getSettings } from './settings.js';
+import { restock } from './stock.js';
 
 /** BP-07, BR-27, BR-37, BR-46. */
 
@@ -152,7 +153,7 @@ export async function markItemsReceived(id: string) {
     const amount = returnRefund(rr.lines.map((l) => ({ unitPrice: l.orderLine.unitPrice, quantity: l.quantity })));
     await tx.returnRequest.update({ where: { id }, data: { status: 'ITEMS_RECEIVED', itemsReceivedAt: new Date() } });
     // returned items go back on sale
-    for (const l of rr.lines) await tx.item.update({ where: { id: l.orderLine.itemId }, data: { stock: { increment: l.quantity } } });
+    for (const l of rr.lines) await restock(tx, l.orderLine.itemId, l.quantity);
     if (rr.order.paymentMethod === 'ONLINE') {
       const p = await tx.payment.findFirst({ where: { orderId: rr.orderId, kind: 'ORDER', status: 'PAID' } });
       await createRefund(tx, {

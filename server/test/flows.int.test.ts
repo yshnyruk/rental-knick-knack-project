@@ -746,6 +746,51 @@ describe('a hold and its payment', () => {
   });
 });
 
+describe('stock and the item editor (BR-10)', () => {
+  async function editor() {
+    const item = await prisma.item.findFirstOrThrow({ where: { name: 'Керамічний ангел' }, include: { categories: true } });
+    const cookie = await ownerCookie();
+    // what the form holds from the moment it was opened
+    const form = {
+      name: item.name,
+      description: item.description,
+      price: item.price / 100,
+      weightKg: item.weightGrams / 1000,
+      returnable: item.returnable,
+      categoryIds: item.categories.map((c) => c.categoryId),
+      stockSeen: item.stock,
+      stock: item.stock,
+    };
+    const save = (change: Partial<typeof form>) => call('PUT', `/admin/items/${item.id}`, { ...form, ...change }, cookie);
+    const orderOne = () =>
+      call('POST', '/orders', { lines: [{ itemId: item.id, quantity: 1 }], fulfilment: 'PICKUP', paymentMethod: 'CASH_ON_PICKUP', customer: { name: 'Олег', phone: '0631112233', email: 'oleh@example.com' } });
+    const now = () => prisma.item.findUniqueOrThrow({ where: { id: item.id } });
+    return { stock: item.stock, save, orderOne, now };
+  }
+
+  it('saving other details keeps what orders took since the form was opened', async () => {
+    const { stock, save, orderOne, now } = await editor();
+    expect((await orderOne()).status).toBe(200);
+    const r = await save({ name: 'Ангел' });
+    expect(r.body).toEqual({ stock: stock - 1 });
+    expect(await now()).toMatchObject({ name: 'Ангел', stock: stock - 1 });
+  });
+
+  it('applies a new count when nothing moved', async () => {
+    const { save, now } = await editor();
+    expect((await save({ stock: 9 })).body).toEqual({ stock: 9 });
+    expect((await now()).stock).toBe(9);
+  });
+
+  it('refuses a new count, saving nothing, when the stock moved meanwhile', async () => {
+    const { stock, save, orderOne, now } = await editor();
+    await orderOne();
+    const r = await save({ stock: 9, name: 'Ангел' });
+    expect([r.status, r.body.error.code, r.body.error.details]).toEqual([409, 'stock_changed', { stock: stock - 1 }]);
+    expect(await now()).toMatchObject({ name: 'Керамічний ангел', stock: stock - 1 });
+  });
+});
+
 describe('colliding actions', () => {
   /**
    * Holds the row lock of a booking or order, starts the competing work so it piles up behind it,

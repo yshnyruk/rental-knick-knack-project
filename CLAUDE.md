@@ -53,7 +53,7 @@ npm run typecheck            # server + web
 - Every change to bookings, orders and return requests writes `ChangeLog` (FR-49) via `services/history.ts`.
 - Change an existing booking, order or return request only through `changeBooking` / `changeOrder` (`services/changes.ts`): they lock the row, hand over the record read under the lock, and send queued messages after commit. Jobs re-check their own condition inside.
 - Double booking is prevented by the `CostumeDayLock` unique index (costumeId, date), not by checks in code. Release the lock on cancel, swap, expiry and no-show.
-- Stock is decremented with a conditional `updateMany` (no overselling).
+- Knick-knack stock changes only through `services/stock.ts` (conditional decrement, no overselling). The owner's editor sends the count it was opened with: an untouched count is left alone, and a changed one is refused if orders moved the stock meanwhile.
 - Customer pages are reached by unguessable access tokens (`/b/:token`, `/o/:token`), which serve as the guest link. Admin routes require the OWNER session; the owner signs in with `OWNER_EMAIL` + one-time code.
 - New business rule → put the pure part in `src/domain/`, unit-test it, and cover the flow in `test/flows.int.test.ts`.
 
