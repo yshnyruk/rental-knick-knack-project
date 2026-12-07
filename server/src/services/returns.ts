@@ -7,7 +7,7 @@ import { returnRefund } from '../domain/orderMoney.js';
 import { log } from './history.js';
 import { changeOrder, loadOrder, type Change, type FullOrder } from './changes.js';
 import { T } from './messages.js';
-import { attemptRefund, createRefund } from './refunds.js';
+import { createRefund } from './refunds.js';
 import { getSettings } from './settings.js';
 
 /** BP-07, BR-27, BR-37, BR-46. */
@@ -147,7 +147,6 @@ export async function decideReturn(id: string, approve: boolean, reason?: string
 
 /** Items arrived: online-paid orders are refunded automatically; cash-paid orders wait for the owner. */
 export async function markItemsReceived(id: string) {
-  const refundIds: string[] = [];
   await changeReturn(id, async (rr, tx) => {
     if (rr.status !== 'APPROVED') throw conflict('bad_status', 'Спочатку схваліть запит');
     const amount = returnRefund(rr.lines.map((l) => ({ unitPrice: l.orderLine.unitPrice, quantity: l.quantity })));
@@ -156,7 +155,7 @@ export async function markItemsReceived(id: string) {
     for (const l of rr.lines) await tx.item.update({ where: { id: l.orderLine.itemId }, data: { stock: { increment: l.quantity } } });
     if (rr.order.paymentMethod === 'ONLINE') {
       const p = await tx.payment.findFirst({ where: { orderId: rr.orderId, kind: 'ORDER', status: 'PAID' } });
-      const r = await createRefund(tx, {
+      await createRefund(tx, {
         amount,
         reason: 'RETURN_REQUEST',
         description: `повернення товарів, замовлення №${rr.order.number}`,
@@ -164,11 +163,9 @@ export async function markItemsReceived(id: string) {
         orderId: rr.orderId,
         returnRequestId: id,
       });
-      if (r) refundIds.push(r.id);
     }
     await log(tx, 'RETURN', id, 'Товари отримано', 'OWNER');
   });
-  for (const r of refundIds) await attemptRefund(r);
 }
 
 /** Cash-paid orders: the owner returned the money personally (FR-57). The stored card number is erased. */

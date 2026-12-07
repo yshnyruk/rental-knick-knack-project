@@ -42,6 +42,12 @@ export interface PaymentProvider {
   parseCallback(body: Buffer, signature: string): Promise<CallbackResult>;
   /** Current state at the provider; null if it knows nothing about the invoice. */
   fetchStatus(providerRef: string): Promise<CallbackResult | null>;
-  /** reference is our Refund.id; it is listed with the refund in the invoice status. */
-  refund(providerRef: string, amount: number, reference: string): Promise<{ ok: boolean; error?: string }>;
+  /**
+   * Makes sure the refund with this reference (our Refund.id) happens once: safe to call again after any
+   * outcome, including an unknown one. Never throws.
+   */
+  refund(providerRef: string, amount: number, reference: string): Promise<RefundResult>;
 }
+
+/** pending = accepted, not finished: ask again later. failed = not done: try again. */
+export type RefundResult = { state: 'done' } | { state: 'pending' } | { state: 'failed'; error: string };

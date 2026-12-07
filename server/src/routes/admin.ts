@@ -19,7 +19,7 @@ import {
 import { cancelOrder, markCollected, markParcelReturned, markSent } from '../services/orders.js';
 import { loadBooking, loadOrder } from '../services/changes.js';
 import { decideReturn, markCashReturned, markItemsReceived, revealCard } from '../services/returns.js';
-import { markReturnedPersonally, processDueRefunds } from '../services/refunds.js';
+import { markReturnedPersonally } from '../services/refunds.js';
 import { historyOf } from '../services/history.js';
 import { getSettings } from '../services/settings.js';
 import { deletePhoto, savePhoto } from '../integrations/storage/local.js';
@@ -27,7 +27,6 @@ import { costumeOut, itemOut, photoUrls, shopOut } from './serialize.js';
 import { bookingView, orderView } from './views.js';
 
 const MAX_PHOTOS = 6;
-const kick = () => void processDueRefunds().catch(() => {});
 const hryvnias = z.number().min(0).max(1_000_000);
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 
@@ -155,7 +154,6 @@ export async function adminRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string };
     const b = z.object({ lineIds: z.union([z.literal('ALL'), z.array(z.string()).min(1)]), refund: z.boolean(), reason: z.string().max(300).optional() }).parse(req.body);
     const r = await cancelBookingLines(id, b.lineIds, { actor: 'OWNER', refundOverride: b.refund, reason: b.reason });
-    kick();
     return r;
   });
   app.post('/bookings/:id/swap', async (req) => {
@@ -246,14 +244,12 @@ export async function adminRoutes(app: FastifyInstance) {
   });
   app.post('/orders/:id/parcel-returned', async (req) => {
     await markParcelReturned((req.params as { id: string }).id);
-    kick();
     return { ok: true };
   });
   /** FR-50: cancel and refund when the stock count was wrong */
   app.post('/orders/:id/cancel', async (req) => {
     const { reason } = z.object({ reason: z.string().trim().min(1).max(300) }).parse(req.body);
     const r = await cancelOrder((req.params as { id: string }).id, 'ALL', { actor: 'OWNER', reason, stockWasWrong: true });
-    kick();
     return r;
   });
 
@@ -396,10 +392,7 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   app.post('/refunds/:id/returned-personally', async (req) => {
-    const r = await prisma.refund.findUnique({ where: { id: (req.params as { id: string }).id } });
-    if (!r) throw notFound();
-    if (!(r.status === 'FLAGGED' || (r.status === 'PENDING' && r.manual))) throw conflict('bad_status', 'Це повернення не потребує дій');
-    await markReturnedPersonally(r.id);
+    await markReturnedPersonally((req.params as { id: string }).id);
     return { ok: true };
   });
 

@@ -10,7 +10,7 @@ import { confirmOrderPaid } from './orders.js';
 import { log } from './history.js';
 import { changeBooking, changeOrder, type Change, type FullBooking, type FullOrder } from './changes.js';
 import { T } from './messages.js';
-import { attemptRefund, createRefund } from './refunds.js';
+import { createRefund } from './refunds.js';
 
 const PAYMENT_TARGET = { booking: true, order: true } as const;
 const TOKEN_WINDOW_MS = 24 * 3600_000;
@@ -93,7 +93,6 @@ export async function startCheckout(paymentId: string): Promise<Checkout> {
 export async function handlePaymentCallback(r: CallbackResult) {
   const ids = await prisma.payment.findUnique({ where: { id: r.reference }, select: { bookingId: true, orderId: true } });
   if (!ids) throw notFound('Unknown payment');
-  const lateRefundIds: string[] = [];
   // The payment is read under the lock of what it pays for, so a duplicate callback or a cancel can't interleave.
   const settle: Change<FullBooking | FullOrder, void> = async (target, tx, out) => {
     const p = await tx.payment.findUniqueOrThrow({ where: { id: r.reference }, include: { booking: true, order: true } });
@@ -121,7 +120,7 @@ export async function handlePaymentCallback(r: CallbackResult) {
     // Late payment: the hold ran out — refund in full and tell the owner (BR-29, MT-07).
     const { customer } = target;
     const what = p.booking ? `бронювання на ${formatDayUk(p.booking.date)}` : `замовлення №${p.order!.number}`;
-    const refund = await createRefund(tx, {
+    await createRefund(tx, {
       amount: p.amount,
       reason: 'LATE_PAYMENT',
       description: `оплата після скасування: ${what}`,
@@ -129,12 +128,10 @@ export async function handlePaymentCallback(r: CallbackResult) {
       bookingId: p.bookingId ?? undefined,
       orderId: p.orderId ?? undefined,
     });
-    if (refund) lateRefundIds.push(refund.id);
     out.owner('MT-07', T.mt07({ amount: p.amount, name: customer.name, phone: formatPhone(customer.phone), what }));
     if (p.bookingId) await log(tx, 'BOOKING', p.bookingId, 'Оплата надійшла після скасування — повернуто', 'SYSTEM');
     if (p.orderId) await log(tx, 'ORDER', p.orderId, 'Оплата надійшла після скасування — повернуто', 'SYSTEM');
   };
   if (ids.bookingId) await changeBooking(ids.bookingId, settle);
   else await changeOrder(ids.orderId!, settle);
-  for (const id of lateRefundIds) await attemptRefund(id);
 }

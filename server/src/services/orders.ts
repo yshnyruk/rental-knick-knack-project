@@ -1,4 +1,4 @@
-import type { Actor, Order, PostService } from '@prisma/client';
+import type { Actor, Order, PostService, RefundReason } from '@prisma/client';
 import { prisma, type Tx } from '../db.js';
 import { AppError, badRequest, conflict } from '../lib/errors.js';
 import { newPaymentId, randomToken } from '../lib/crypto.js';
@@ -215,6 +215,8 @@ export interface OrderCancelOptions {
   stockWasWrong?: boolean;
   /** For jobs: the condition they selected the order by, checked again under the lock. */
   onlyIf?: (o: FullOrder) => boolean;
+  /** Recorded on the refund when the actor alone doesn't say why (an uncollected pickup). */
+  refundReason?: RefundReason;
 }
 
 export async function cancelOrder(orderId: string, cancel: Record<string, number> | 'ALL', opts: OrderCancelOptions) {
@@ -263,7 +265,7 @@ export async function cancelOrder(orderId: string, cancel: Record<string, number
       const p = await paidPayment(tx, o.id);
       await createRefund(tx, {
         amount: outcome.refund,
-        reason: opts.actor === 'OWNER' ? 'OWNER_CANCEL' : o.paymentMethod === 'CASH_ON_DELIVERY' && !outcome.wholeOrder ? 'COD_EXCESS' : 'CUSTOMER_CANCEL',
+        reason: opts.refundReason ?? (opts.actor === 'OWNER' ? 'OWNER_CANCEL' : o.paymentMethod === 'CASH_ON_DELIVERY' && !outcome.wholeOrder ? 'COD_EXCESS' : 'CUSTOMER_CANCEL'),
         description: `скасовано ${what}`,
         paymentId: p?.id,
         orderId: o.id,
@@ -330,10 +332,10 @@ export async function markParcelReturned(orderId: string) {
 // ---------- scheduled ----------
 
 /** Cancels each listed order that still matches `onlyIf` once it is locked. */
-async function cancelDue(due: { id: string }[], reason: string, onlyIf: (o: FullOrder) => boolean) {
+async function cancelDue(due: { id: string }[], reason: string, onlyIf: (o: FullOrder) => boolean, refundReason?: RefundReason) {
   for (const { id } of due) {
     try {
-      await cancelOrder(id, 'ALL', { actor: 'SYSTEM', reason, onlyIf });
+      await cancelOrder(id, 'ALL', { actor: 'SYSTEM', reason, onlyIf, refundReason });
     } catch (e) {
       // AppError: the order changed since it was listed, so there is nothing to do.
       if (!(e instanceof AppError)) console.error('scheduled cancel failed for order', id, e);
@@ -353,7 +355,8 @@ export async function cancelUncollectedPickups() {
     where: { status: 'PLACED', fulfilment: 'PICKUP', pickupDeadline: { lt: new Date() } },
     select: { id: true },
   });
-  return cancelDue(due, 'Не забрали протягом 3 днів', (o) => o.status === 'PLACED' && o.fulfilment === 'PICKUP' && !!o.pickupDeadline && o.pickupDeadline < new Date());
+  const isUncollected = (o: FullOrder) => o.status === 'PLACED' && o.fulfilment === 'PICKUP' && !!o.pickupDeadline && o.pickupDeadline < new Date();
+  return cancelDue(due, 'Не забрали протягом 3 днів', isUncollected, 'PICKUP_EXPIRED');
 }
 
 /** Orders become received when tracking shows the customer collected the parcel (FR-43). */

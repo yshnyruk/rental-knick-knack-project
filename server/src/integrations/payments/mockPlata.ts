@@ -29,7 +29,7 @@ export const mockPlata: PaymentProvider = {
     return null; // the mock bank answers synchronously; there is never a lost callback
   },
   async refund() {
-    if (config.mockRefundFail) return { ok: false, error: 'mock: refund declined' };
-    return { ok: true };
+    if (config.mockRefundFail) return { state: 'failed', error: 'mock: refund declined' };
+    return { state: 'done' };
   },
 };
