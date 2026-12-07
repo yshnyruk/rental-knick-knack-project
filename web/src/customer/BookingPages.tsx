@@ -248,7 +248,8 @@ export function BookingPage() {
         <h2 className="h2" style={{ marginBottom: 12 }}>Костюми</h2>
         <div className="n-list">
           {shownLines.map((l) => {
-            const problem = l.status === 'BOOKED' && l.costume.status !== 'SHOWN' && b.canChange;
+            // A hidden costume's bookings stay as they are (BR-39); only one taken out of rental needs a swap.
+            const problem = l.status === 'BOOKED' && l.costume.status === 'TAKEN_OUT' && b.canChange;
             return (
               <div key={l.id} className="n-listrow" style={{ flexWrap: 'wrap', opacity: l.status === 'CANCELED' && b.status !== 'CANCELED' ? 0.5 : 1 }}>
                 <Photo src={l.costume.cover} className="n-listrow__thumb" />

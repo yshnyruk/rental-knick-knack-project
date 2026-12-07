@@ -73,3 +73,11 @@ export const plural = (n: number, one: string, few: string, many: string) =>
 
 export const POST_NAMES: Record<string, string> = { NOVA_POST: 'Нова пошта', UKRPOSHTA: 'Укрпошта', MEEST: 'Meest' };
 export const kg = (grams: number) => `${(grams / 1000).toLocaleString('uk-UA', { maximumFractionDigits: 2 })} кг`;
+
+/** How the owner reads a refund's state (O-05, O-08). */
+export function ownerRefundStatus(r: { status: string; manual?: boolean }): string {
+  if (r.status === 'DONE') return 'виконано';
+  if (r.status === 'FLAGGED') return 'не вдалося, поверніть вручну';
+  if (r.status === 'RETURNED_PERSONALLY') return 'повернено особисто';
+  return r.manual ? 'поверніть особисто' : 'в обробці';
+}
