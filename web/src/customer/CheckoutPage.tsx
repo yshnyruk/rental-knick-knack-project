@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../api/client';
@@ -63,8 +63,11 @@ export function CheckoutPage() {
   const { v, setV, signedIn } = useContactForm();
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
+  // Set once the booking is made. Emptying the basket then re-renders this page before the next one opens,
+  // and the empty-basket redirect below would take over. A ref, because that render skips pending state updates.
+  const placed = useRef(false);
 
-  if (loading || !shop.data) return <Loading />;
+  if (placed.current || loading || !shop.data) return <Loading />;
   const s = shop.data;
   const ok = costumes.filter((c) => c.data && c.data.free !== false);
   if (!b.date || ok.length === 0) {
@@ -85,6 +88,7 @@ export function CheckoutPage() {
         costumeIds: ok.map((c) => c.id),
         customer: { name: v.name, phone: v.phone, email: v.email || null },
       });
+      placed.current = true;
       basket.set({ date: b.date, costumeIds: [] });
       nav(`/pay/${r.paymentId}`);
     } catch (err) {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../api/client';
@@ -39,6 +39,7 @@ export function OrderCheckoutPage() {
   const [recipient, setRecipient] = useState({ name: '', phone: '' });
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
+  const placed = useRef(false); // see CheckoutPage: stops the empty-cart redirect once the order is placed
 
   const valid = lines.filter((l) => l.item && l.item.stock > 0).map((l) => ({ itemId: l.id, quantity: Math.min(l.qty, l.item!.stock) }));
   const quote = useQuery({
@@ -47,7 +48,7 @@ export function OrderCheckoutPage() {
     enabled: valid.length > 0,
   });
 
-  if (loading || !shop.data) return <Loading />;
+  if (placed.current || loading || !shop.data) return <Loading />;
   if (valid.length === 0) {
     nav('/cart', { replace: true });
     return null;
@@ -82,6 +83,7 @@ export function OrderCheckoutPage() {
         recipientPhone: fulfilment === 'POST' ? (otherRecipient ? recipient.phone : v.phone) : undefined,
         customer: { name: v.name, phone: v.phone, email: v.email || null },
       });
+      placed.current = true;
       cart.set({ lines: {} });
       nav(r.paymentId ? `/pay/${r.paymentId}` : `/o/${r.token}/confirmed`);
     } catch (err) {
