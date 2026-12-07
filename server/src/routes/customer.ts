@@ -14,6 +14,7 @@ import { costumeOut } from './serialize.js';
 import { bookingView, orderView } from './views.js';
 import { activeQty, orderTotal } from '../domain/orderMoney.js';
 import { requireCustomer } from '../app.js';
+import type { Activity } from '../../../shared/wire.js';
 
 const customerSchema = z.object({ name: z.string(), phone: z.string(), email: z.string().nullish() });
 // Website checkouts need an email: it is the only way the shop sends the link and updates (FR-21).
@@ -183,7 +184,7 @@ export async function customerRoutes(app: FastifyInstance) {
   });
 
   // ---------- account (C-19, C-20) ----------
-  app.get('/me/activity', { preHandler: requireCustomer }, async (req) => {
+  app.get('/me/activity', { preHandler: requireCustomer }, async (req): Promise<Activity<Date>> => {
     const customerId = req.session!.customerId!;
     const [bookings, orders] = await Promise.all([
       prisma.booking.findMany({

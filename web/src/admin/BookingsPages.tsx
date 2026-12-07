@@ -8,17 +8,7 @@ import { Calendar } from '../components/Calendar';
 import { Empty, ErrorState, Field, Loading, Radio, Sheet, TopBar, useAction } from '../components/ui';
 import { BOOKING_STATUS, type BookingView } from '../customer/BookingPages';
 import { addDays, dateTime, dayMonth, formatPhone, money, ownerRefundStatus, weekdayDayMonth, weekdayShort } from '../lib/format';
-
-interface Row {
-  id: string;
-  date: string;
-  status: keyof typeof BOOKING_STATUS;
-  feePaidBy: 'ONLINE' | 'OWNER_MARKED' | null;
-  name: string;
-  phone: string;
-  costumes: string[];
-  plannedPickupSlot: string | null;
-}
+import type { OwnerBooking, OwnerBookingRow as Row } from '../../../shared/wire.js';
 
 export const FEE_TEXT = (b: { status: string; feePaidBy: string | null }) =>
   b.status === 'AWAITING_PAYMENT' ? ['Очікує оплати', 'warning'] : b.feePaidBy === 'OWNER_MARKED' ? ['Позначено як оплачене', 'neutral'] : ['Оплачено онлайн', 'success'];
@@ -180,12 +170,6 @@ export function OccupancyPage() {
       )}
     </main>
   );
-}
-
-interface OwnerBooking extends BookingView {
-  id: string;
-  history: { id: string; action: string; actor: 'CUSTOMER' | 'OWNER' | 'SYSTEM'; reason: string | null; details: string | null; createdAt: string }[];
-  refunds: { id: string; amount: number; status: string; manual: boolean }[];
 }
 
 export const ACTOR: Record<string, string> = { CUSTOMER: 'клієнт', OWNER: 'власниця', SYSTEM: 'система' };

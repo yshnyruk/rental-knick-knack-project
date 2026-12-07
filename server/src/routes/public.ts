@@ -7,6 +7,7 @@ import { isIsoDate, maxBookingIso, todayIso } from '../lib/time.js';
 import { getSettings } from '../services/settings.js';
 import { takenDays, takenOn } from '../services/bookings.js';
 import { costumeOut, itemOut, shopOut } from './serialize.js';
+import type { Shop } from '../../../shared/wire.js';
 
 const costumeInclude = { photos: true, pieces: true, categories: { include: { category: true } } } as const;
 const itemInclude = { photos: true, categories: { include: { category: true } } } as const;
@@ -44,7 +45,7 @@ export async function itemList(q: { category?: string; q?: string; minPrice?: nu
 }
 
 export async function publicRoutes(app: FastifyInstance) {
-  app.get('/shop', async () => {
+  app.get('/shop', async (): Promise<Shop> => {
     const [s, cats] = await Promise.all([getSettings(prisma), prisma.category.findMany({ orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] })]);
     return {
       ...shopOut(s),

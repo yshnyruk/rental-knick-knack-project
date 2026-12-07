@@ -1,19 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from './client';
+import type { Shop } from '../../../shared/wire.js';
 
-export interface Shop {
-  shopName: string;
-  costumePrice: number;
-  bookingFee: number;
-  deposit: number;
-  pickupTime: string;
-  returnTime: string;
-  pickupAddress: string;
-  contacts: { phone: string; viber: string; telegram: string; whatsapp: string; email: string };
-  today: string;
-  maxBookingDate: string;
-  categories: { id: string; name: string; set: 'COSTUME' | 'ITEM' }[];
-}
+export type { Shop };
 
 export interface Costume {
   id: string;
