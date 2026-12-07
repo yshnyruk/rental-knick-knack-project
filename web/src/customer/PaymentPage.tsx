@@ -5,22 +5,7 @@ import { api } from '../api/client';
 import { Icon } from '../components/Icon';
 import { Countdown, ErrorState, Loading, TopBar, useCountdown } from '../components/ui';
 import { dayMonth, money } from '../lib/format';
-
-interface PaymentInfo {
-  id: string;
-  kind: 'BOOKING_FEE' | 'ORDER' | 'COD_PREPAYMENT';
-  amount: number;
-  status: 'PENDING' | 'PAID' | 'FAILED' | 'EXPIRED';
-  late: boolean;
-  lastAttempt: 'failure' | null;
-  holdExpiresAt: string | null;
-  bookingToken: string | null;
-  bookingDate: string | null;
-  orderToken: string | null;
-  orderNumber: number | null;
-}
-
-type Checkout = { mode: 'redirect'; url: string } | { mode: 'mock' };
+import type { Checkout, PaymentInfo } from '../../../shared/wire.js';
 
 /** How long to wait for the bank's confirmation after the customer comes back from monobank. */
 const CONFIRM_WAIT_MS = 60_000;

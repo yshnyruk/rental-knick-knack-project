@@ -6,6 +6,7 @@ import { Icon } from '../components/Icon';
 import { Empty, ErrorState, Field, Loading, Radio, Sheet, TopBar, useAction, useToast } from '../components/ui';
 import { POST_NAMES, dateTime, dayMonth, formatPhone, kyivIso, money } from '../lib/format';
 import { History } from './BookingsPages';
+import type { Payments, ReturnDetail, ReturnRow } from '../../../shared/wire.js';
 
 const REASON: Record<string, string> = { DID_NOT_FIT: 'Не підійшло', DAMAGED: 'Пошкоджено', NOT_AS_DESCRIBED: 'Не відповідає опису', OTHER: 'Інше' };
 const STATUS: Record<string, [string, string]> = {
@@ -15,8 +16,6 @@ const STATUS: Record<string, [string, string]> = {
   REFUNDED: ['Кошти повернено', 'success'],
   REJECTED: ['Відхилено', 'muted'],
 };
-
-interface ReturnRow { id: string; status: string; orderNumber: number; name: string; items: string[]; amount: number; createdAt: string }
 
 /** O-09 return requests. */
 export function ReturnsPage() {
@@ -50,28 +49,6 @@ export function ReturnsPage() {
       </section>
     </main>
   );
-}
-
-interface ReturnDetail {
-  id: string;
-  returnUntil: string | null;
-  status: string;
-  reason: string;
-  comment: string | null;
-  photos: string[];
-  returnMethod: 'POST' | 'IN_PERSON';
-  postService: string | null;
-  cashRefundMethod: 'CARD_TRANSFER' | 'CASH' | null;
-  cardNumber: string | null;
-  cardLast4: string | null;
-  rejectionReason: string | null;
-  returnedHow: string | null;
-  createdAt: string;
-  order: { id: string; number: number; paymentMethod: string; receivedAt: string | null; customer: { name: string; phone: string } };
-  lines: { name: string; quantity: number; ordered: number; unitPrice: number }[];
-  amount: number;
-  refunds: { id: string; status: string; amount: number }[];
-  history: { id: string; action: string; actor: 'CUSTOMER' | 'OWNER' | 'SYSTEM'; reason: string | null; details: string | null; createdAt: string }[];
 }
 
 export function ReturnDetailPage() {
@@ -170,12 +147,6 @@ export function ReturnDetailPage() {
       </Sheet>
     </main>
   );
-}
-
-interface Payments {
-  attention: { id: string; amount: number; status: string; manual: boolean; attempts: number; description: string; customer: { name: string; phone: string } | null; createdAt: string }[];
-  autoRefunded: { id: string; amount: number; status: string; description: string; customer: { name: string; phone: string } | null; createdAt: string }[];
-  payments: { id: string; kind: string; amount: number; status: string; method: string | null; kept: boolean; returned: 'ONLINE' | 'PERSONALLY' | 'PARTLY' | null; bookingId: string | null; bookingDate: string | null; orderId: string | null; orderNumber: number | null; customer: string; createdAt: string }[];
 }
 
 /** O-10 payments and refunds: flagged refunds first. */

@@ -11,6 +11,7 @@ import { log } from './history.js';
 import { changeBooking, changeOrder, type Change, type FullBooking, type FullOrder } from './changes.js';
 import { T } from './messages.js';
 import { createRefund } from './refunds.js';
+import type { PaymentInfo } from '../../../shared/wire.js';
 
 /**
  * The payment of a hold (BP-08, BR-28, BR-29, BR-54), for bookings and orders alike: starting it, recording
@@ -38,7 +39,7 @@ async function withdraw(r: CallbackResult) {
  * sync: the customer just came back from the provider's page; if our callback hasn't arrived yet,
  * ask the provider, so a late or lost callback doesn't leave a paid customer waiting.
  */
-export async function checkoutInfo(paymentId: string, opts: { sync?: boolean } = {}) {
+export async function checkoutInfo(paymentId: string, opts: { sync?: boolean } = {}): Promise<PaymentInfo<Date>> {
   let p = await prisma.payment.findUnique({ where: { id: paymentId }, include: PAYMENT_TARGET });
   if (!p) throw notFound('Оплату не знайдено');
   let lastAttempt: 'failure' | null = null;

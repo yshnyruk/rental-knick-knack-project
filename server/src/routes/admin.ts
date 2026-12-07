@@ -27,6 +27,7 @@ import { deletePhoto, savePhoto } from '../integrations/storage/local.js';
 import { costumeOut, itemOut, photoUrls, shopOut } from './serialize.js';
 import { bookingView, orderView } from './views.js';
 import { activeQty, itemsTotal, orderTotal, returnedState, returnRefund } from '../domain/orderMoney.js';
+import type { OwnerBooking, OwnerBookingRow, OwnerOrder, OwnerOrderRow, Payments, ReturnDetail, ReturnRow } from '../../../shared/wire.js';
 
 const MAX_PHOTOS = 6;
 const hryvnias = z.number().min(0).max(1_000_000);
@@ -84,7 +85,7 @@ export async function adminRoutes(app: FastifyInstance) {
       orderBy: [{ date: q.date ? 'asc' : 'desc' }, { createdAt: 'asc' }],
       take: 300,
     });
-    return rows.map((b) => ({
+    return rows.map((b): OwnerBookingRow => ({
       id: b.id,
       date: b.date,
       status: b.status,
@@ -141,7 +142,7 @@ export async function adminRoutes(app: FastifyInstance) {
       historyOf(prisma, 'BOOKING', id),
       prisma.refund.findMany({ where: { bookingId: id }, orderBy: { createdAt: 'asc' } }),
     ]);
-    return { ...view, id: b.id, history, refunds };
+    return { ...view, id: b.id, history, refunds } satisfies OwnerBooking<Date>;
   });
 
   app.post('/bookings/:id/picked-up', async (req) => {
@@ -209,7 +210,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const counts = await prisma.order.groupBy({ by: ['fulfilment'], where: { status: 'PLACED' }, _count: true });
     return {
       counts: Object.fromEntries(counts.map((c) => [c.fulfilment, c._count])),
-      orders: rows.map((o) => ({
+      orders: rows.map((o): OwnerOrderRow<Date> => ({
         id: o.id,
         number: o.number,
         status: o.status,
@@ -232,7 +233,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const o = await loadOrder(prisma, { id });
     const [view, history] = await Promise.all([orderView(o), historyOf(prisma, 'ORDER', id)]);
     const payments = await prisma.payment.findMany({ where: { orderId: id, status: 'PAID' } });
-    return { ...view, id: o.id, history, payments: payments.map((p) => ({ kind: p.kind, amount: p.amount, method: p.method, kept: p.kept, paidAt: p.paidAt })) };
+    return { ...view, id: o.id, history, payments: payments.map((p) => ({ kind: p.kind, amount: p.amount, method: p.method, kept: p.kept, paidAt: p.paidAt })) } satisfies OwnerOrder<Date>;
   });
 
   app.post('/orders/:id/collected', async (req) => {
@@ -271,7 +272,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const counts = await prisma.returnRequest.groupBy({ by: ['status'], _count: true });
     return {
       counts: Object.fromEntries(counts.map((c) => [c.status, c._count])),
-      returns: rows.map((r) => ({
+      returns: rows.map((r): ReturnRow<Date> => ({
         id: r.id,
         status: r.status,
         orderNumber: r.order.number,
@@ -283,7 +284,7 @@ export async function adminRoutes(app: FastifyInstance) {
     };
   });
 
-  app.get('/returns/:id', async (req) => {
+  app.get('/returns/:id', async (req): Promise<ReturnDetail<Date>> => {
     const { id } = req.params as { id: string };
     const r = await prisma.returnRequest.findUnique({
       where: { id },
@@ -343,7 +344,7 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   // ---------- O-10 Payments ----------
-  app.get('/payments', async () => {
+  app.get('/payments', async (): Promise<Payments<Date>> => {
     const refundInclude = { booking: { include: { customer: true } }, order: { include: { customer: true } } } as const;
     const [attention, auto, recent] = await Promise.all([
       prisma.refund.findMany({ where: { OR: [{ status: 'FLAGGED' }, { status: 'PENDING', manual: true }] }, include: refundInclude, orderBy: { createdAt: 'asc' } }),
@@ -381,7 +382,7 @@ export async function adminRoutes(app: FastifyInstance) {
           id: `cash-${o.id}`,
           kind: 'CASH' as const,
           amount: itemsTotal(o.lines),
-          status: o.status === 'COLLECTED' ? 'PAID' : 'PENDING',
+          status: o.status === 'COLLECTED' ? ('PAID' as const) : ('PENDING' as const),
           method: null,
           kept: false,
           returned: null,

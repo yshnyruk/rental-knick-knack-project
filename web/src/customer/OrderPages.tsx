@@ -10,10 +10,9 @@ import { cart, contact } from '../lib/store';
 import { ContactFields, useContactForm, validateContact, type Errors } from './CheckoutPage';
 import { useCartItems } from './ItemsPages';
 import { ContactSheet } from './ContactSheet';
+import type { Fulfilment, OrderPaymentMethod as Method, OrderView, PostService as Service } from '../../../shared/wire.js';
 
-type Fulfilment = 'PICKUP' | 'POST';
-type Method = 'ONLINE' | 'CASH_ON_PICKUP' | 'CASH_ON_DELIVERY';
-type Service = 'NOVA_POST' | 'UKRPOSHTA' | 'MEEST';
+export type { OrderView };
 
 interface Quote {
   itemsTotal: number;
@@ -180,54 +179,6 @@ export function OrderCheckoutPage() {
 }
 
 // ---------- order view ----------
-
-export interface OrderView {
-  token: string;
-  number: number;
-  status: 'AWAITING_PAYMENT' | 'PLACED' | 'COLLECTED' | 'SENT' | 'RECEIVED' | 'RETURNED' | 'CANCELED';
-  fulfilment: Fulfilment;
-  postService: Service | null;
-  city: string | null;
-  branch: string | null;
-  recipientName: string | null;
-  recipientPhone: string | null;
-  customer: { name: string; phone: string; email: string | null };
-  paymentMethod: Method;
-  itemsTotal: number;
-  deliveryCharge: number;
-  total: number;
-  prepayment: number;
-  trackingNumber: string | null;
-  createdAt: string;
-  placedAt: string | null;
-  sentAt: string | null;
-  receivedAt: string | null;
-  pickupDeadline: string | null;
-  holdExpiresAt: string | null;
-  pendingPaymentId: string | null;
-  canCancel: boolean;
-  returnUntil: string | null;
-  canReturn: boolean;
-  returnBlockedWhy: string | null;
-  lines: { id: string; itemId: string; name: string; unitPrice: number; quantity: number; canceledQty: number; returnable: boolean; weightGrams: number; cover: string | null }[];
-  refunds: { amount: number; status: string; reason: string; manual: boolean; createdAt: string }[];
-  returns: {
-    id: string;
-    status: 'REQUESTED' | 'APPROVED' | 'REJECTED' | 'ITEMS_RECEIVED' | 'REFUNDED';
-    reason: string;
-    comment: string | null;
-    rejectionReason: string | null;
-    returnMethod: 'POST' | 'IN_PERSON';
-    cashRefundMethod: 'CARD_TRANSFER' | 'CASH' | null;
-    cardLast4: string | null;
-    createdAt: string;
-    decidedAt: string | null;
-    itemsReceivedAt: string | null;
-    refundedAt: string | null;
-    lines: { orderLineId: string; quantity: number }[];
-    amount: number;
-  }[];
-}
 
 export const ORDER_STATUS: Record<OrderView['status'], [string, string]> = {
   AWAITING_PAYMENT: ['Очікує оплати', 'warning'],

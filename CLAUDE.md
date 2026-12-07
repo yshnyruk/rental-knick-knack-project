@@ -20,6 +20,7 @@ server/                 Fastify API (TypeScript, ESM, Prisma 6)
   src/routes/           public.ts (catalog), customer.ts (token links), auth.ts, admin.ts (owner only), dev.ts (mock bank, outbox, parcels; not in prod)
   src/jobs/scheduler.ts in-process, idempotent: hold expiry, refund retries, no-shows, 3-day pickup expiry, tracking poll
   test/*.test.ts        unit; test/*.int.test.ts integration (real DB "nazva_test")
+shared/wire.d.ts        types of what the API sends and the web reads; add response fields and statuses here
 deploy/                 production: compose (Caddy + api + Postgres), deploy/backup/restore scripts, VPS bootstrap; see deploy/README.md
 Dockerfile              targets `api` (migrates on start) and `web` (Caddy + static build)
 .github/workflows/ci.yml  typecheck, unit + integration tests, migration drift check, GHCR images, ssh deploy

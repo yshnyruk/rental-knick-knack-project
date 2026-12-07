@@ -16,6 +16,7 @@ COPY web/package.json web/
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY server server
 COPY web web
+COPY shared shared
 # npm 11 skips install scripts; prisma generate fetches the engines itself.
 RUN npx prisma generate --schema server/prisma/schema.prisma \
     && npm run build -w server \

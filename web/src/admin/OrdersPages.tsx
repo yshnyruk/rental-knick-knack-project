@@ -7,22 +7,7 @@ import { Empty, ErrorState, Field, Loading, Sheet, TextInput, TopBar, useAction 
 import { METHOD_TEXT, ORDER_STATUS, type OrderView } from '../customer/OrderPages';
 import { POST_NAMES, dateTime, dayMonth, formatPhone, kg, kyivIso, money, ownerRefundStatus } from '../lib/format';
 import { History } from './BookingsPages';
-
-interface Row {
-  id: string;
-  number: number;
-  status: keyof typeof ORDER_STATUS;
-  fulfilment: 'PICKUP' | 'POST';
-  postService: string | null;
-  paymentMethod: keyof typeof METHOD_TEXT;
-  name: string;
-  phone: string;
-  items: string[];
-  total: number;
-  createdAt: string;
-  pickupDeadline: string | null;
-  trackingNumber: string | null;
-}
+import type { OwnerOrder, OwnerOrderRow as Row } from '../../../shared/wire.js';
 
 const FILTERS: [string, string][] = [['PLACED', 'Чекають'], ['', 'Усі'], ['COLLECTED', 'Видано'], ['SENT', 'Надіслано'], ['RECEIVED', 'Отримано'], ['RETURNED', 'Посилка повернулась'], ['CANCELED', 'Скасовано']];
 
@@ -89,12 +74,6 @@ export function OrdersPage() {
   );
 }
 
-interface OwnerOrder extends OrderView {
-  id: string;
-  history: { id: string; action: string; actor: 'CUSTOMER' | 'OWNER' | 'SYSTEM'; reason: string | null; details: string | null; createdAt: string }[];
-  payments: { kind: string; amount: number; method: string | null; kept: boolean; paidAt: string }[];
-}
-
 /** O-08 order: collected / sent (+tracking) / parcel returned / cancel for a wrong stock count. */
 export function OwnerOrderPage() {
   const { id } = useParams();
@@ -145,7 +124,7 @@ export function OwnerOrderPage() {
       <section className="pad sec">
         <div className="card">
           <p className="n-label" style={{ margin: '0 0 6px' }}>Оплата · {METHOD_TEXT[o.paymentMethod]}</p>
-          {o.payments.map((p, i) => <div key={i} className="kv"><span>{p.kind === 'COD_PREPAYMENT' ? 'Передоплата онлайн' : 'Онлайн'}<br /><span className="n-meta">{p.method === 'APPLE_PAY' ? 'Apple Pay' : p.method === 'GOOGLE_PAY' ? 'Google Pay' : 'картка'} · {dateTime(p.paidAt)}{p.kept ? ' · залишено' : ''}</span></span><b>{money(p.amount)}</b></div>)}
+          {o.payments.map((p, i) => <div key={i} className="kv"><span>{p.kind === 'COD_PREPAYMENT' ? 'Передоплата онлайн' : 'Онлайн'}<br /><span className="n-meta">{p.method === 'APPLE_PAY' ? 'Apple Pay' : p.method === 'GOOGLE_PAY' ? 'Google Pay' : 'картка'} · {p.paidAt ? dateTime(p.paidAt) : '—'}{p.kept ? ' · залишено' : ''}</span></span><b>{money(p.amount)}</b></div>)}
           {o.paymentMethod === 'CASH_ON_DELIVERY' && <div className="kv"><span>Накладений платіж на пошті</span><b>{money(o.total - o.prepayment)}</b></div>}
           {o.paymentMethod === 'CASH_ON_PICKUP' && <div className="kv"><span>Отримати готівкою</span><b>{money(cashDue)}</b></div>}
           {o.refunds.map((r, i) => <div key={i} className="kv"><span>Повернення<br /><span className="n-meta">{ownerRefundStatus(r)}</span></span><b>−{money(r.amount)}</b></div>)}

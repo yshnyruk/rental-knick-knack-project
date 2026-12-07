@@ -1,3 +1,7 @@
+import type { Checkout } from '../../../../shared/wire.js';
+
+export type { Checkout };
+
 /**
  * Payment provider port. Shaped after monobank acquiring, "plata by mono" (https://monobank.ua/api-docs/acquiring):
  * - checkout: we create an invoice and send the customer to its hosted page;
@@ -13,13 +17,6 @@ export interface CheckoutRequest {
   callbackUrl: string; // absolute URL
   expiresAt?: Date | null; // the hold end (BR-28): the provider refuses payment after it
 }
-
-/**
- * How the browser gets to the hosted page.
- * - redirect: go to `url`;
- * - mock: no provider; the page simulates the bank through the dev API.
- */
-export type Checkout = { mode: 'redirect'; url: string } | { mode: 'mock' };
 
 export interface CallbackResult {
   reference: string; // Payment.id
