@@ -17,7 +17,8 @@ const METHODS: Record<string, CallbackResult['method']> = { apple: 'APPLE_PAY', 
 
 /**
  * success is final; failure and expired are failed attempts (the customer may try again with a new invoice);
- * everything else (created, processing, hold, reversed after a refund) needs no action from us.
+ * everything else (created, processing, hold, reversed) needs no action from us.
+ * "reversed" is what an invoice reads after any refund, partial ones included.
  */
 export function toResult(p: Record<string, unknown>): CallbackResult {
   if (p.ccy !== undefined && p.ccy !== UAH) throw new Error(`Unexpected currency ${p.ccy}`);

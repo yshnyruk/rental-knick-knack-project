@@ -85,6 +85,6 @@ npm run typecheck            # server + web
 
 - Production with mock providers can't take online payments or deliver sign-in codes without SMTP (`/api/dev` is off in prod).
 - Nova Post API, and the branch/city lookup from the post service API.
-- The plata adapter is unit-tested against monobank's documented formats, but not yet against the live API (a test token is needed). Their docs don't show the `merchantPaymInfo` fields we send, or whether a repeated refund `extRef` is ignored.
+- plata was checked against the live API with a test token (2026-12-07): invoice create/status/remove, a card payment, partial refunds. Learned: a repeated refund `extRef` **pays again**; an invoice reads `reversed` after any refund; a removed invoice reads `expired`. Not yet checked: the signed callback reaching a deployed site, a declined card, Apple Pay / Google Pay.
 - Photo storage beyond local disk; image resizing.
 - Business name is "Evvv" (was the placeholder "НАЗВА"; the design CSS file keeps the name nazva.css). Address and contacts are placeholders, editable in O-16.

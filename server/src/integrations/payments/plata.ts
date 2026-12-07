@@ -79,7 +79,7 @@ export function createPlata(opts: { token: string; fetch?: typeof fetch }): Paym
 
     async refund(invoiceId, amount, reference) {
       try {
-        // monobank doesn't promise to ignore a repeated extRef, so look before sending.
+        // monobank pays again for a repeated extRef (checked 2026-12-07 with a test token), so look before sending.
         const { cancelList } = await request(`invoice/status?${new URLSearchParams({ invoiceId })}`);
         const earlier = ((cancelList ?? []) as { extRef?: string; status?: string }[]).filter((c) => c.extRef === reference);
         if (earlier.some((c) => c.status === 'success')) return { state: 'done' };
