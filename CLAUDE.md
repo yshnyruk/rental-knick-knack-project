@@ -16,7 +16,7 @@ server/                 Fastify API (TypeScript, ESM, Prisma 6)
   prisma/seed.ts        demo data from the design; exports seed() for tests
   src/domain/           pure rules, no I/O (orderMoney.ts: cancellations, COD prepayment, refunds)
   src/services/         business logic: bookings, orders, returns, payments, refunds, messages (MT texts), auth, history
-  src/integrations/     ports, mocks and real adapters: payments (LiqPay), messaging (email only: SMTP), post (Nova Post-shaped mock), storage (local disk). Picked by PAYMENT_PROVIDER / EMAIL_PROVIDER
+  src/integrations/     ports, mocks and real adapters: payments (plata by mono), messaging (email only: SMTP), post (Nova Post-shaped mock), storage (local disk). Picked by PAYMENT_PROVIDER / EMAIL_PROVIDER
   src/routes/           public.ts (catalog), customer.ts (token links), auth.ts, admin.ts (owner only), dev.ts (mock bank, outbox, parcels; not in prod)
   src/jobs/scheduler.ts in-process, idempotent: hold expiry, refund retries, no-shows, 3-day pickup expiry, tracking poll
   test/*.test.ts        unit; test/*.int.test.ts integration (real DB "nazva_test")
@@ -60,8 +60,8 @@ npm run typecheck            # server + web
 ## Decisions made with the user (not in the docs)
 
 - Stack: React, Node.js, Postgres; the rest was my choice.
-- Integrations: mocks for development. Real LiqPay and SMTP adapters exist; Nova Post is still a mock.
-- C-06 with real LiqPay: card details are never entered on our site. The page keeps the design's Apple Pay / Google Pay / card buttons, and each opens LiqPay's hosted page limited to that method (`paytypes`). The customer returns with `?returned=1`, and the page polls `GET /payments/:id?sync=1`, which asks LiqPay for the status if the callback hasn't arrived. The checkout `expired_date` is the hold end (BR-28).
+- Integrations: mocks for development. Real plata by mono and SMTP adapters exist; Nova Post is still a mock.
+- Payments are **plata by mono** (monobank acquiring), not LiqPay (decided 2026-12-07). No ПРРО is connected, so no basket/fiscal data is sent. C-06 has one «Сплатити» button instead of the design's Apple Pay / Google Pay / card buttons: monobank's hosted page offers all methods and can't be limited to one; card details are never entered on our site. A payment keeps one payable invoice (`Payment.providerRef`). The customer returns with `?returned=1`, and the page polls `GET /payments/:id?sync=1`, which asks monobank for the status if the callback hasn't arrived. The invoice `validity` ends with the hold (BR-28).
 - Sign-in (customer and owner) is by a 6-digit code sent by **email only** (free via Gmail SMTP), not Viber/SMS. The owner signs in with `OWNER_EMAIL`. Accounts are keyed by the verified, lowercase email, which can't be changed; the phone is an editable contact detail and no longer unique. Signing in claims the latest guest record with that email; guest bookings match guest records by phone + email (phone alone only for owner-entered bookings without an email), never an account, and never overwrite a guest record's email (else knowing a phone would let anyone claim those bookings). Limits (`services/auth.ts`): customers 10 codes per hour, 10 guesses per code, code valid 10 min, resend after 30 s; the owner 20 codes per hour, 10 guesses, 15 min, 15 s.
 - Sign-in brute force: per-IP limits (60 codes and 60 guesses per hour, in memory) on top of the per-address limits. No daily lockout per email: anyone knowing `OWNER_EMAIL` could use it to lock the owner out, and every attempt mails the owner a code anyway.
 - **Messages are email only** (2026-12-03): no automatic Viber/SMS (TurboSMS was removed: it costs money). Customers and the owner (`OWNER_EMAIL`) get every MT by email. Email is required on website checkouts; the owner may enter a booking without one, and that customer gets no messages. The shop's Viber/Telegram contact links (O-16, contact sheet) stay: customers write to the owner by hand.
@@ -84,6 +84,6 @@ npm run typecheck            # server + web
 
 - Production with mock providers can't take online payments or deliver sign-in codes without SMTP (`/api/dev` is off in prod).
 - Nova Post API, and the branch/city lookup from the post service API.
-- The LiqPay adapter is unit-tested against their documented wire formats, but not yet against live accounts (sandbox keys are needed).
+- The plata adapter is unit-tested against monobank's documented formats, but not yet against the live API (a test token is needed). Their docs don't show the `merchantPaymInfo` fields we send, or whether a repeated refund `extRef` is ignored.
 - Photo storage beyond local disk; image resizing.
 - Business name is "Evvv" (was the placeholder "НАЗВА"; the design CSS file keeps the name nazva.css). Address and contacts are placeholders, editable in O-16.

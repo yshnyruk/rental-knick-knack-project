@@ -1,99 +1,103 @@
-import { createHash } from 'node:crypto';
+import { generateKeyPairSync, sign } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { decodeData, envelope, liqpayDate, sign, toResult, verify } from '../src/integrations/payments/liqpayProtocol.js';
-import { createLiqpay } from '../src/integrations/payments/liqpay.js';
+import { createPlata } from '../src/integrations/payments/plata.js';
+import { toResult } from '../src/integrations/payments/plataProtocol.js';
 
-const KEY = 'sandbox_private';
+function keys() {
+  const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  return {
+    /** As GET /api/merchant/pubkey returns it: base64 of the PEM. */
+    pubkey: Buffer.from(publicKey.export({ type: 'spki', format: 'pem' })).toString('base64'),
+    signed: (payload: unknown) => {
+      const body = Buffer.from(JSON.stringify(payload));
+      return { body, signature: sign('sha256', body, privateKey).toString('base64') };
+    },
+  };
+}
 
-/** A fetch stand-in that records requests and answers with the given JSON. */
-function fakeFetch(answer: unknown, status = 200) {
-  const calls: { url: string; init: RequestInit }[] = [];
+/** A fetch stand-in that records requests and answers by path. */
+function fakeFetch(answers: Record<string, unknown>, status = 200) {
+  const calls: { url: URL; init: RequestInit }[] = [];
   const fn = (async (url: string, init: RequestInit) => {
-    calls.push({ url, init });
-    return new Response(JSON.stringify(answer), { status, headers: { 'content-type': 'application/json' } });
+    const u = new URL(url);
+    calls.push({ url: u, init });
+    return new Response(JSON.stringify(answers[u.pathname] ?? {}), { status, headers: { 'content-type': 'application/json' } });
   }) as unknown as typeof fetch;
   return { fn, calls };
 }
 
-const formData = (init: RequestInit) => decodeData(new URLSearchParams(String(init.body)).get('data')!);
+const plata = (f: typeof fetch) => createPlata({ token: 'test-token', fetch: f });
+const json = (init: RequestInit) => JSON.parse(String(init.body));
+const invoice = { invoiceId: 'inv1', reference: 'p1', amount: 15000, ccy: 980, status: 'success', paymentInfo: { paymentMethod: 'apple' } };
 
-describe('LiqPay envelope', () => {
-  it('signs as base64(sha1(key + data + key)), the SDK formula', () => {
-    const data = 'eyJhIjoxfQ==';
-    const expected = createHash('sha1').update(KEY + data + KEY).digest('base64');
-    expect(sign(KEY, data)).toBe(expected);
-  });
-  it('accepts SHA-1 and SHA3-256 signatures, rejects anything else', () => {
-    const { data, signature } = envelope(KEY, { order_id: 'p1' });
-    expect(verify(KEY, data, signature)).toBe(true);
-    expect(verify(KEY, data, sign(KEY, data, 'sha3-256'))).toBe(true);
-    expect(verify('other', data, signature)).toBe(false);
-    expect(verify(KEY, data, 'garbage')).toBe(false);
-  });
-  it('formats expired_date in UTC', () => {
-    expect(liqpayDate(new Date('2026-12-02T10:05:09.123Z'))).toBe('2026-12-02 10:05:09');
-  });
-});
-
-describe('LiqPay statuses', () => {
-  const base = { order_id: 'p1', amount: 150, paytype: 'apay', payment_id: 42 };
+describe('Plata statuses', () => {
   it('maps final and intermediate statuses', () => {
-    expect(toResult({ ...base, status: 'success' }, { sandbox: false })).toEqual({
-      orderId: 'p1', status: 'success', amount: 15000, method: 'APPLE_PAY', providerRef: '42',
-    });
-    for (const s of ['failure', 'error', 'try_again']) expect(toResult({ ...base, status: s }, { sandbox: false }).status).toBe('failure');
-    for (const s of ['3ds_verify', 'processing', 'wait_accept', 'reversed']) expect(toResult({ ...base, status: s }, { sandbox: false }).status).toBe('pending');
+    expect(toResult(invoice)).toEqual({ reference: 'p1', providerRef: 'inv1', status: 'success', amount: 15000, method: 'APPLE_PAY' });
+    for (const status of ['failure', 'expired']) expect(toResult({ ...invoice, status }).status).toBe('failure');
+    for (const status of ['processing', 'hold', 'reversed']) expect(toResult({ ...invoice, status })).toMatchObject({ status: 'pending', unpaid: false });
+    expect(toResult({ ...invoice, status: 'created' })).toMatchObject({ status: 'pending', unpaid: true });
   });
-  it('treats "sandbox" as success only with sandbox keys', () => {
-    expect(toResult({ ...base, status: 'sandbox' }, { sandbox: true }).status).toBe('success');
-    expect(toResult({ ...base, status: 'sandbox' }, { sandbox: false }).status).toBe('pending');
+  it('counts monobank, wallet and card-number payments as card', () => {
+    for (const paymentMethod of ['pan', 'monobank', 'wallet', 'direct']) expect(toResult({ ...invoice, paymentInfo: { paymentMethod } }).method).toBe('CARD');
+    expect(toResult({ ...invoice, paymentInfo: { paymentMethod: 'google' } }).method).toBe('GOOGLE_PAY');
   });
-  it('rounds decimal hryvnias to kopecks', () => {
-    expect(toResult({ ...base, amount: 7.34, status: 'success' }, { sandbox: false }).amount).toBe(734);
+  it('refuses another currency', () => {
+    expect(() => toResult({ ...invoice, ccy: 840 })).toThrow(/currency/);
   });
 });
 
-describe('LiqPay adapter', () => {
-  const lp = (f: typeof fetch) => createLiqpay({ publicKey: 'sandbox_pub', privateKey: KEY, algo: 'sha1', fetch: f });
-
-  it('builds a signed checkout form for one payment method', () => {
-    const c = lp(fakeFetch({}).fn).createCheckout({
-      orderId: 'p1', amount: 15050, description: 'Бронювання', method: 'gpay',
-      resultUrl: 'https://shop/pay/p1?returned=1', serverUrl: 'https://shop/api/payments/callback', expiresAt: new Date('2026-12-02T10:20:00Z'),
+describe('Plata adapter', () => {
+  it('creates an invoice that expires with the hold and returns its page', async () => {
+    const f = fakeFetch({ '/api/merchant/invoice/create': { invoiceId: 'inv1', pageUrl: 'https://pay.mbnk.biz/inv1' } });
+    const r = await plata(f.fn).createCheckout({
+      reference: 'p1', amount: 15050, description: 'Бронювання',
+      resultUrl: 'https://shop/pay/p1?returned=1', callbackUrl: 'https://shop/api/payments/callback', expiresAt: new Date(Date.now() + 600_000),
     });
-    if (c.mode !== 'form') throw new Error('expected form');
-    expect(c.action).toBe('https://www.liqpay.ua/api/3/checkout');
-    expect(verify(KEY, c.fields.data, c.fields.signature)).toBe(true);
-    expect(decodeData(c.fields.data)).toMatchObject({
-      action: 'pay', public_key: 'sandbox_pub', amount: '150.50', currency: 'UAH', order_id: 'p1', paytypes: 'gpay',
-      language: 'uk', server_url: 'https://shop/api/payments/callback', expired_date: '2026-12-02 10:20:00',
+    expect(r).toEqual({ providerRef: 'inv1', checkout: { mode: 'redirect', url: 'https://pay.mbnk.biz/inv1' } });
+    expect(f.calls[0].url.href).toBe('https://api.monobank.ua/api/merchant/invoice/create');
+    expect(f.calls[0].init.headers).toMatchObject({ 'x-token': 'test-token' });
+    const sent = json(f.calls[0].init);
+    expect(sent).toMatchObject({
+      amount: 15050, ccy: 980, merchantPaymInfo: { reference: 'p1', destination: 'Бронювання' },
+      redirectUrl: 'https://shop/pay/p1?returned=1', webHookUrl: 'https://shop/api/payments/callback',
     });
+    expect(sent.validity).toBeGreaterThan(590);
+    expect(sent.validity).toBeLessThanOrEqual(600);
   });
 
-  it('rejects callbacks with a bad signature, another merchant or another currency', () => {
-    const p = lp(fakeFetch({}).fn);
-    const ok = envelope(KEY, { order_id: 'p1', status: 'success', amount: 150, public_key: 'sandbox_pub', currency: 'UAH' });
-    expect(p.parseCallback(ok).status).toBe('success');
-    expect(() => p.parseCallback({ data: ok.data, signature: 'x' })).toThrow(/signature/);
-    expect(() => p.parseCallback(envelope(KEY, { order_id: 'p1', public_key: 'someone_else' }))).toThrow(/merchant/);
-    expect(() => p.parseCallback(envelope(KEY, { order_id: 'p1', currency: 'USD' }))).toThrow(/currency/);
+  it('accepts callbacks signed by monobank and rejects everything else', async () => {
+    const mono = keys();
+    const f = fakeFetch({ '/api/merchant/pubkey': { key: mono.pubkey } });
+    const p = plata(f.fn);
+    const ok = mono.signed(invoice);
+    expect(await p.parseCallback(ok.body, ok.signature)).toMatchObject({ reference: 'p1', status: 'success', amount: 15000 });
+    await expect(p.parseCallback(Buffer.from(JSON.stringify({ ...invoice, amount: 1 })), ok.signature)).rejects.toThrow(/signature/);
+    const forged = keys().signed(invoice);
+    await expect(p.parseCallback(forged.body, forged.signature)).rejects.toThrow(/signature/);
+    // The key is cached, and forged callbacks can't make us re-fetch it over and over.
+    expect(f.calls.length).toBe(1);
   });
 
-  it('refunds by order and amount; reports declines and network errors', async () => {
-    const ok = fakeFetch({ result: 'ok', status: 'reversed' });
-    expect(await lp(ok.fn).refund('p1', 15000)).toEqual({ ok: true });
-    expect(ok.calls[0].url).toBe('https://www.liqpay.ua/api/request');
-    expect(formData(ok.calls[0].init)).toMatchObject({ action: 'refund', order_id: 'p1', amount: '150.00' });
-
-    expect(await lp(fakeFetch({ result: 'error', err_description: 'insufficient funds' }).fn).refund('p1', 100)).toEqual({ ok: false, error: 'insufficient funds' });
+  it('refunds by invoice, amount and our reference; reports declines and network errors', async () => {
+    const path = '/api/merchant/invoice/cancel';
+    for (const status of ['success', 'processing']) {
+      const f = fakeFetch({ [path]: { status } });
+      expect(await plata(f.fn).refund('inv1', 15000, 'r1')).toEqual({ ok: true });
+      expect(json(f.calls[0].init)).toEqual({ invoiceId: 'inv1', amount: 15000, extRef: 'r1' });
+    }
+    expect(await plata(fakeFetch({ [path]: { status: 'failure' } }).fn).refund('inv1', 100, 'r1')).toMatchObject({ ok: false });
+    expect(await plata(fakeFetch({ [path]: { errText: 'insufficient funds' } }, 400).fn).refund('inv1', 100, 'r1')).toMatchObject({ ok: false, error: expect.stringContaining('insufficient funds') });
     const broken = (async () => { throw new Error('ECONNRESET'); }) as unknown as typeof fetch;
-    expect(await lp(broken).refund('p1', 100)).toEqual({ ok: false, error: 'ECONNRESET' });
+    expect(await plata(broken).refund('inv1', 100, 'r1')).toEqual({ ok: false, error: 'ECONNRESET' });
   });
 
-  it('asks for status; an unknown order is null', async () => {
-    expect(await lp(fakeFetch({ result: 'ok', status: 'success', order_id: 'p1', amount: 150, payment_id: 7 }).fn).fetchStatus('p1'))
-      .toMatchObject({ status: 'success', amount: 15000, providerRef: '7' });
-    expect(await lp(fakeFetch({ result: 'error', err_code: 'payment_not_found' }).fn).fetchStatus('p1')).toBeNull();
+  it('asks for an invoice status and withdraws an unpaid invoice', async () => {
+    const f = fakeFetch({ '/api/merchant/invoice/status': invoice });
+    expect(await plata(f.fn).fetchStatus('inv1')).toMatchObject({ status: 'success', providerRef: 'inv1' });
+    expect(f.calls[0].url.search).toBe('?invoiceId=inv1');
+    await plata(f.fn).withdrawCheckout('inv1');
+    expect(f.calls[1].url.pathname).toBe('/api/merchant/invoice/remove');
+    expect(json(f.calls[1].init)).toEqual({ invoiceId: 'inv1' });
+    expect(await plata(fakeFetch({}, 404).fn).fetchStatus('nope')).toBeNull();
   });
 });
-

@@ -9,13 +9,10 @@ export const config = {
   publicUrl: req('PUBLIC_URL', 'http://localhost:5173').replace(/\/$/, ''),
   ownerEmail: req('OWNER_EMAIL', 'owner@example.com').trim().toLowerCase(), // owner sign-in + notifications
   cardKeyHex: req('CARD_ENCRYPTION_KEY', '0'.repeat(64)),
-  paymentProvider: process.env.PAYMENT_PROVIDER ?? 'mock-liqpay',
+  // 'mock-liqpay' is what existing .env files call the mock from before the switch to plata.
+  paymentProvider: (process.env.PAYMENT_PROVIDER ?? 'mock-plata').replace(/^mock-liqpay$/, 'mock-plata'),
   emailProvider: process.env.EMAIL_PROVIDER ?? 'mock',
-  liqpay: {
-    publicKey: process.env.LIQPAY_PUBLIC_KEY ?? '',
-    privateKey: process.env.LIQPAY_PRIVATE_KEY ?? '',
-    signAlgo: (process.env.LIQPAY_SIGNATURE === 'sha3-256' ? 'sha3-256' : 'sha1') as 'sha1' | 'sha3-256',
-  },
+  monoToken: process.env.MONO_TOKEN ?? '', // plata by mono merchant token
   smtp: {
     host: process.env.SMTP_HOST ?? '',
     port: Number(process.env.SMTP_PORT ?? 587),
@@ -37,7 +34,7 @@ function need(when: boolean, names: string[]) {
   const missing = names.filter((n) => !process.env[n]);
   if (missing.length) throw new Error(`Missing env ${missing.join(', ')}`);
 }
-need(config.paymentProvider === 'liqpay', ['LIQPAY_PUBLIC_KEY', 'LIQPAY_PRIVATE_KEY']);
+need(config.paymentProvider === 'plata', ['MONO_TOKEN']);
 need(config.emailProvider === 'smtp', ['SMTP_HOST', 'SMTP_FROM']);
 // The owner signs in with a code sent to OWNER_EMAIL: production must name a real mailbox.
 need(config.isProd, ['OWNER_EMAIL']);
@@ -51,5 +48,4 @@ if (config.isProd) {
   if (!config.publicUrl.startsWith('https://')) throw new Error('PUBLIC_URL must be https:// in production');
   const mocks = [config.paymentProvider, config.emailProvider].filter((p) => p.startsWith('mock'));
   if (mocks.length) console.warn(`WARNING: running in production with mock providers: ${mocks.join(', ')}`);
-  if (config.liqpay.publicKey.startsWith('sandbox_')) console.warn('WARNING: LiqPay sandbox keys: no real money moves');
 }

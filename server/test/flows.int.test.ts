@@ -2,7 +2,7 @@
  * End-to-end flows through the HTTP API against the nazva_test database.
  * Run: npm run test:int -w server   (Postgres from docker compose must be up)
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { DateTime } from 'luxon';
 import type { Prisma } from '@prisma/client';
@@ -15,7 +15,9 @@ import { cancelUncollectedPickups, expireOrderHolds, pollTracking } from '../src
 import { processDueRefunds } from '../src/services/refunds.js';
 import { ZONE } from '../src/lib/time.js';
 import { changeBooking } from '../src/services/changes.js';
-import { encodeCallback } from '../src/integrations/payments/mockLiqpay.js';
+import { payments } from '../src/integrations/payments/index.js';
+import type { CallbackResult } from '../src/integrations/payments/types.js';
+import { encodeCallback } from '../src/integrations/payments/mockPlata.js';
 import { sha256 } from '../src/lib/crypto.js';
 
 let app: FastifyInstance;
@@ -34,7 +36,7 @@ async function ownerCookie() {
 }
 
 const messages = (template: string) => prisma.message.findMany({ where: { template }, orderBy: { createdAt: 'asc' } });
-const pay = (paymentId: string, outcome: 'success' | 'failure' = 'success') => call('POST', '/dev/liqpay/pay', { paymentId, method: 'card', outcome });
+const pay = (paymentId: string, outcome: 'success' | 'failure' = 'success') => call('POST', '/dev/plata/pay', { paymentId, outcome });
 
 async function costumeIds() {
   return (await prisma.costume.findMany({ where: { status: 'SHOWN' }, orderBy: { createdAt: 'asc' } })).map((c) => c.id);
@@ -481,50 +483,90 @@ describe('access', () => {
 });
 
 describe('payment provider wire format', () => {
+  const send = (body: Buffer, signature: string) =>
+    app.inject({ method: 'POST', url: '/api/payments/callback', headers: { 'content-type': 'application/json', 'x-sign': signature }, payload: body });
   const callback = (payload: Record<string, unknown>) => {
-    const { data, signature } = encodeCallback(payload);
-    // Exactly how LiqPay posts: an HTML form, not JSON
-    return app.inject({
-      method: 'POST',
-      url: '/api/payments/callback',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      payload: new URLSearchParams({ data, signature }).toString(),
-    });
+    const { body, signature } = encodeCallback(payload);
+    return send(body, signature);
   };
 
-  it('accepts a form-encoded callback, ignores intermediate statuses, and refuses checkout once paid', async () => {
+  it('accepts a signed callback, ignores intermediate statuses, and refuses checkout once paid', async () => {
     const [a] = await costumeIds();
     const { paymentId, token } = await book(day(5), [a]);
     const p = await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } });
 
-    const start = await call('POST', `/payments/${paymentId}/checkout`, { method: 'apay' });
+    const start = await call('POST', `/payments/${paymentId}/checkout`);
     expect(start.body).toEqual({ mode: 'mock' });
 
-    const base = { order_id: paymentId, amount: p.amount / 100, currency: 'UAH', paytype: 'apay', payment_id: 'lp-1' };
-    expect((await callback({ ...base, status: '3ds_verify' })).statusCode).toBe(200);
+    const base = { invoiceId: 'inv-1', reference: paymentId, amount: p.amount, ccy: 980, paymentInfo: { paymentMethod: 'apple' } };
+    expect((await callback({ ...base, status: 'processing' })).statusCode).toBe(200);
     expect((await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } })).status).toBe('PENDING');
 
     expect((await callback({ ...base, status: 'success' })).statusCode).toBe(200);
     const paid = await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } });
-    expect(paid).toMatchObject({ status: 'PAID', method: 'APPLE_PAY', providerRef: 'lp-1' });
+    expect(paid).toMatchObject({ status: 'PAID', method: 'APPLE_PAY', providerRef: 'inv-1' });
     expect((await call('GET', `/bookings/${token}`)).body.status).not.toBe('AWAITING_PAYMENT');
 
     const info = await call('GET', `/payments/${paymentId}?sync=1`);
     expect(info.body).toMatchObject({ status: 'PAID', late: false });
-    expect((await call('POST', `/payments/${paymentId}/checkout`, { method: 'card' })).status).toBe(409);
+    expect((await call('POST', `/payments/${paymentId}/checkout`)).status).toBe(409);
   });
 
   it('rejects a forged callback', async () => {
     const [a] = await costumeIds();
     const { paymentId } = await book(day(6), [a]);
-    const res = await app.inject({
-      method: 'POST',
-      url: '/api/payments/callback',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      payload: new URLSearchParams({ data: Buffer.from(JSON.stringify({ order_id: paymentId, status: 'success' })).toString('base64'), signature: 'forged' }).toString(),
-    });
-    expect(res.statusCode).toBeGreaterThanOrEqual(400);
+    const res = await send(Buffer.from(JSON.stringify({ reference: paymentId, status: 'success' })), 'forged');
+    expect(res.statusCode).toBe(400);
     expect((await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } })).status).toBe('PENDING');
+  });
+});
+
+describe('paying through a hosted invoice', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** The mock has no invoices, so stand in for a provider that does. */
+  function hostedProvider() {
+    let n = 0;
+    const earlier: { result: CallbackResult | null } = { result: null };
+    const create = vi.spyOn(payments, 'createCheckout').mockImplementation(async () => {
+      n += 1;
+      return { providerRef: `inv-${n}`, checkout: { mode: 'redirect', url: `https://bank/inv-${n}` } };
+    });
+    const withdraw = vi.spyOn(payments, 'withdrawCheckout').mockResolvedValue();
+    vi.spyOn(payments, 'fetchStatus').mockImplementation(async () => earlier.result);
+    return { create, withdraw, earlier };
+  }
+
+  async function started() {
+    const bank = hostedProvider();
+    const [a] = await costumeIds();
+    const { paymentId, token } = await book(day(5), [a]);
+    const press = () => call('POST', `/payments/${paymentId}/checkout`);
+    expect((await press()).body).toEqual({ mode: 'redirect', url: 'https://bank/inv-1' });
+    const { amount } = await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } });
+    const state = (status: CallbackResult['status'], unpaid?: boolean): CallbackResult => ({ reference: paymentId, providerRef: 'inv-1', status, unpaid, amount, method: 'CARD' });
+    return { ...bank, paymentId, token, press, state };
+  }
+
+  it('withdraws the unpaid invoice before making another', async () => {
+    const { press, withdraw, earlier, state, paymentId } = await started();
+    earlier.result = state('pending', true);
+    expect((await press()).body.url).toBe('https://bank/inv-2');
+    expect(withdraw).toHaveBeenCalledWith('inv-1');
+    expect((await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } })).providerRef).toBe('inv-2');
+  });
+
+  it('never offers a second charge while the first is processing or already paid', async () => {
+    const { press, create, earlier, state, paymentId, token } = await started();
+    earlier.result = state('pending', false);
+    expect((await press()).body.url).toContain(`/pay/${paymentId}?returned=1`);
+
+    earlier.result = state('success'); // paid, but the callback never arrived
+    expect((await press()).body.url).toContain('?returned=1');
+    expect(create).toHaveBeenCalledTimes(1);
+    expect((await call('GET', `/bookings/${token}`)).body.status).toBe('BOOKED');
   });
 });
 

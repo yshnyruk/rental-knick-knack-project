@@ -58,16 +58,16 @@ Set them in `/opt/nazva/.env`, then run `docker compose up -d api`. If a key is 
 
 | Provider | What to get | Settings |
 |----------|-------------|----------|
-| **LiqPay** (payments, refunds) | A merchant account at liqpay.ua. In the shop settings, copy the public and private keys. | `PAYMENT_PROVIDER=liqpay`, `LIQPAY_PUBLIC_KEY`, `LIQPAY_PRIVATE_KEY` |
+| **plata by mono** (payments, refunds) | monobank internet acquiring for the shop's account. Copy the merchant token from web.monobank.ua. | `PAYMENT_PROVIDER=plata`, `MONO_TOKEN` |
 | **SMTP** (every message: sign-in codes, customer messages, owner notifications) | Free: a Gmail account with 2-Step Verification and an [app password](https://myaccount.google.com/apppasswords); host `smtp.gmail.com`, port 587, user and From = that Gmail address (about 500 emails a day). With your own domain, any mail service works; set SPF/DKIM or mail lands in spam. | `EMAIL_PROVIDER=smtp`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, and `OWNER_EMAIL` (the owner's sign-in address) |
 
-**Test LiqPay before going live.**
-1. Start with the `sandbox_…` keys. The API logs a warning while they're in use.
-2. Book a costume and pay with card `4242 4242 4242 4242`. The booking should be confirmed. Card `4000 0000 0000 0002` should show "Оплата не пройшла".
+**Test plata before going live.**
+1. Start with a test token from https://api.monobank.ua. It moves no money, and the payment page shows no Apple Pay or Google Pay.
+2. Book a costume and pay with any card number that passes the Luhn check, such as `4242 4242 4242 4242`. The booking should be confirmed.
 3. Cancel the booking before the day and check that the refund shows as done in O-10.
-4. Swap in the live keys.
+4. Swap in the merchant token.
 
-The callback URL is `https://<domain>/api/payments/callback`. The app sends it with every payment, so nothing needs to be set in the LiqPay dashboard.
+The callback URL is `https://<domain>/api/payments/callback`. The app sends it with every invoice, so nothing needs to be set in the monobank cabinet. Fiscal receipts are not sent: if a ПРРО is ever connected to the account, monobank will require item lists the shop doesn't send yet.
 
 ## Before real customers
 
