@@ -5,7 +5,7 @@ import { api, ApiError, qs } from '../api/client';
 import { useMe, type Costume, type Item } from '../api/hooks';
 import { Icon } from '../components/Icon';
 import { Empty, ErrorState, Field, Loading, Photo, TextInput, TopBar, useAction, useToast } from '../components/ui';
-import { dateTime, dayMonth, money } from '../lib/format';
+import { dateTime, dayMonth, money, kyivIso } from '../lib/format';
 import { basket } from '../lib/store';
 import { BOOKING_STATUS } from './BookingPages';
 import { ORDER_STATUS } from './OrderPages';
@@ -105,7 +105,7 @@ export function MinePage() {
       </main>
     );
   }
-  const today = new Date().toISOString().slice(0, 10);
+  const today = kyivIso(new Date()); // booking days are Kyiv days
   const current = act.data?.bookings.filter((b) => ['BOOKED', 'PICKED_UP'].includes(b.status) && b.date >= today) ?? [];
   const past = act.data?.bookings.filter((b) => !current.includes(b)) ?? [];
   const currentOrders = act.data?.orders.filter((o) => ['PLACED', 'SENT'].includes(o.status)) ?? [];

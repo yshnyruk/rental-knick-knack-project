@@ -12,6 +12,7 @@ import { savePhoto } from '../integrations/storage/local.js';
 import { slidingWindow } from '../lib/rateLimit.js';
 import { costumeOut } from './serialize.js';
 import { bookingView, orderView } from './views.js';
+import { activeQty, orderTotal } from '../domain/orderMoney.js';
 import { requireCustomer } from '../app.js';
 
 const customerSchema = z.object({ name: z.string(), phone: z.string(), email: z.string().nullish() });
@@ -205,8 +206,8 @@ export async function customerRoutes(app: FastifyInstance) {
         status: o.status,
         fulfilment: o.fulfilment,
         createdAt: o.createdAt,
-        items: o.lines.filter((l) => l.quantity > l.canceledQty).map((l) => l.name),
-        total: o.lines.reduce((s, l) => s + l.unitPrice * (l.quantity - l.canceledQty), 0) + o.deliveryCharge,
+        items: o.lines.filter((l) => activeQty(l) > 0).map((l) => l.name),
+        total: orderTotal(o),
       })),
     };
   });

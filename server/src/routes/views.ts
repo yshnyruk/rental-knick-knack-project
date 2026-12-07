@@ -1,11 +1,9 @@
 import { prisma } from '../db.js';
 import { isBeforeDayStart } from '../lib/time.js';
 import { activeLines } from '../services/bookings.js';
-import { orderTotal, isCancelable } from '../services/orders.js';
 import type { FullBooking, FullOrder } from '../services/changes.js';
 import { returnEligibility, returnWindowEnd } from '../services/returns.js';
-import { itemsTotal } from '../domain/orderMoney.js';
-import { photoUrls } from './serialize.js';
+import { itemsTotal, orderTotal, returnRefund } from '../domain/orderMoney.js';
 import { getSettings } from '../services/settings.js';
 
 /** C-08 */
@@ -115,9 +113,7 @@ export async function orderView(o: FullOrder) {
       itemsReceivedAt: r.itemsReceivedAt,
       refundedAt: r.refundedAt,
       lines: r.lines.map((x) => ({ orderLineId: x.orderLineId, quantity: x.quantity })),
-      amount: r.lines.reduce((s, x) => s + (o.lines.find((l) => l.id === x.orderLineId)?.unitPrice ?? 0) * x.quantity, 0),
+      amount: returnRefund(r.lines.map((x) => ({ quantity: x.quantity, unitPrice: o.lines.find((l) => l.id === x.orderLineId)?.unitPrice ?? 0 }))),
     })),
   };
 }
-
-export { photoUrls, isCancelable };
