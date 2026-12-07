@@ -13,7 +13,7 @@ Mobile-first website for a one-person shop: customers book children's costumes f
 | Web | React 19, Vite, React Router 7, TanStack Query |
 | Tests | Vitest (unit + integration against a real database) |
 
-All outside services are mocks shaped like real providers and can be swapped by config: payments (LiqPay), email (SMTP), post services (Nova Post API). The shop messages customers and the owner by email only.
+All outside services are mocks shaped like real providers and can be swapped by config: payments (plata by mono), email (SMTP), post services (Nova Post API). The shop messages customers and the owner by email only.
 
 ## Run locally
 

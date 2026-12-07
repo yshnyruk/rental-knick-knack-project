@@ -166,24 +166,24 @@ export async function customerRoutes(app: FastifyInstance) {
     checkoutInfo((req.params as { id: string }).id, { sync: (req.query as { sync?: string }).sync === '1' }),
   );
 
-  app.post('/payments/:id/checkout', async (req) => {
-    const { method } = z.object({ method: z.enum(['card', 'apay', 'gpay']) }).parse(req.body);
-    return startCheckout((req.params as { id: string }).id, method);
-  });
+  app.post('/payments/:id/checkout', async (req) => startCheckout((req.params as { id: string }).id));
 
-  /** LiqPay server_url callback (form-urlencoded: data, signature) */
-  app.post('/payments/callback', async (req) => {
-    const body = z.object({ data: z.string(), signature: z.string() }).parse(req.body);
-    let result;
-    try {
-      result = payments.parseCallback(body);
-    } catch (e) {
-      req.log.warn({ err: e }, 'rejected payment callback');
-      throw badRequest('Invalid payment callback');
-    }
-    await handlePaymentCallback(result);
-    kick();
-    return { ok: true };
+  // Provider callback. Its signature covers the exact bytes, so this route alone gets the body unparsed.
+  await app.register(async (raw) => {
+    raw.removeContentTypeParser('application/json');
+    raw.addContentTypeParser('application/json', { parseAs: 'buffer' }, (_req, body, done) => done(null, body));
+    raw.post('/payments/callback', async (req) => {
+      let result;
+      try {
+        result = await payments.parseCallback(req.body as Buffer, String(req.headers['x-sign'] ?? ''));
+      } catch (e) {
+        req.log.warn({ err: e }, 'rejected payment callback');
+        throw badRequest('Invalid payment callback');
+      }
+      await handlePaymentCallback(result);
+      kick();
+      return { ok: true };
+    });
   });
 
   // ---------- account (C-19, C-20) ----------

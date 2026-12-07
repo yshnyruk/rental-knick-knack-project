@@ -20,34 +20,17 @@ interface PaymentInfo {
   orderNumber: number | null;
 }
 
-type Method = 'card' | 'apay' | 'gpay';
-type Checkout = { mode: 'form'; action: string; fields: Record<string, string> } | { mode: 'mock' };
+type Checkout = { mode: 'redirect'; url: string } | { mode: 'mock' };
 
-/** How long to wait for the bank's confirmation after the customer comes back from LiqPay. */
+/** How long to wait for the bank's confirmation after the customer comes back from monobank. */
 const CONFIRM_WAIT_MS = 60_000;
 
-/** LiqPay's hosted checkout only accepts a form POST, so build one and submit it. */
-function submitForm(c: { action: string; fields: Record<string, string> }) {
-  const form = document.createElement('form');
-  form.method = 'POST';
-  form.action = c.action;
-  form.acceptCharset = 'utf-8';
-  for (const [name, value] of Object.entries(c.fields)) {
-    const input = document.createElement('input');
-    input.type = 'hidden';
-    input.name = name;
-    input.value = value;
-    form.appendChild(input);
-  }
-  document.body.appendChild(form);
-  form.submit();
-}
-
 /**
- * C-06 payment. Card details are entered on LiqPay's hosted page (NFR-08), never here:
- * each button opens LiqPay with only that method. LiqPay sends the customer back with ?returned=1,
- * and the page waits for the confirmation (asking the server to check with LiqPay).
- * With the mock provider (development) the buttons ask the dev API to simulate the bank instead.
+ * C-06 payment. Card details are entered on monobank's hosted page ("plata by mono", NFR-08), never here.
+ * One button: the hosted page offers card, monobank, Apple Pay and Google Pay, and can't be limited to one.
+ * monobank sends the customer back with ?returned=1, and the page waits for the confirmation
+ * (asking the server to check with monobank). With the mock provider (development) the button
+ * asks the dev API to simulate the bank instead.
  */
 export function PaymentPage() {
   const { id } = useParams();
@@ -86,20 +69,20 @@ export function PaymentPage() {
   const bankTimedOut = waitingForBank && Date.now() - returnedAt >= CONFIRM_WAIT_MS;
   const failed = state === 'failed' || (returned && p.lastAttempt === 'failure');
 
-  /** Development only: the mock bank charges and posts a signed callback, as LiqPay would. */
-  const mockCharge = async (method: Method, outcome: 'success' | 'failure') => {
-    const r = await api.post<{ status: string }>('/dev/liqpay/pay', { paymentId: p.id, method, outcome });
+  /** Development only: the mock bank charges and sends a signed callback, as monobank would. */
+  const mockCharge = async (outcome: 'success' | 'failure') => {
+    const r = await api.post<{ status: string }>('/dev/plata/pay', { paymentId: p.id, outcome });
     const fresh = await q.refetch();
     if (r.status !== 'PAID' || fresh.data?.status !== 'PAID') setState('failed');
   };
 
-  const pay = async (method: Method) => {
+  const pay = async () => {
     setState('processing');
-    if (returned) setParams({}, { replace: true }); // a new attempt: forget the previous return from LiqPay
+    if (returned) setParams({}, { replace: true }); // a new attempt: forget the previous return from the bank
     try {
-      const c = await api.post<Checkout>(`/payments/${p.id}/checkout`, { method });
-      if (c.mode === 'form') return submitForm(c); // the browser leaves for LiqPay; keep the spinner
-      await mockCharge(method, 'success');
+      const c = await api.post<Checkout>(`/payments/${p.id}/checkout`);
+      if (c.mode === 'redirect') return window.location.assign(c.url); // the browser leaves for the bank; keep the spinner
+      await mockCharge('success');
     } catch {
       setState('failed');
     }
@@ -158,12 +141,10 @@ export function PaymentPage() {
       </section>
       {!p.late && !bankTimedOut && (
         <section className="pad sec stack" style={{ gap: 10 }}>
-          <button className="n-btn n-btn--block" style={{ background: 'var(--burgundy-ink)', color: 'var(--on-burgundy)' }} onClick={() => pay('apay')}>Сплатити через Apple Pay</button>
-          <button className="n-btn n-btn--secondary n-btn--block" style={{ color: 'var(--burgundy-ink)', boxShadow: 'inset 0 0 0 1.5px var(--burgundy-ink)' }} onClick={() => pay('gpay')}>Сплатити через Google Pay</button>
-          <button className="n-btn n-btn--primary n-btn--block" onClick={() => pay('card')}><Icon name="card" sm />Сплатити карткою {money(p.amount)}</button>
-          <p className="n-meta center" style={{ display: 'inline-flex', gap: 6, alignItems: 'center', justifyContent: 'center' }}><Icon name="lock" sm />Безпечна оплата через LiqPay</p>
+          <button className="n-btn n-btn--primary n-btn--block" onClick={pay}><Icon name="card" sm />Сплатити {money(p.amount)}</button>
+          <p className="n-meta center" style={{ display: 'inline-flex', gap: 6, alignItems: 'center', justifyContent: 'center' }}><Icon name="lock" sm />Безпечна оплата через plata by mono</p>
           {import.meta.env.DEV && (
-            <button className="n-btn n-btn--ghost n-btn--block" onClick={() => { setState('processing'); mockCharge('card', 'failure').catch(() => setState('failed')); }}>
+            <button className="n-btn n-btn--ghost n-btn--block" onClick={() => { setState('processing'); mockCharge('failure').catch(() => setState('failed')); }}>
               Тест: відмова банку
             </button>
           )}

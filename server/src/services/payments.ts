@@ -4,7 +4,7 @@ import { conflict, notFound } from '../lib/errors.js';
 import { formatPhone } from '../lib/phone.js';
 import { formatDayUk } from '../lib/time.js';
 import { payments } from '../integrations/payments/index.js';
-import type { CallbackResult, Checkout, PayMethod } from '../integrations/payments/types.js';
+import type { CallbackResult, Checkout } from '../integrations/payments/types.js';
 import { confirmBookingPaid } from './bookings.js';
 import { confirmOrderPaid } from './orders.js';
 import { log } from './history.js';
@@ -24,8 +24,8 @@ export async function checkoutInfo(paymentId: string, opts: { sync?: boolean } =
   let p = await prisma.payment.findUnique({ where: { id: paymentId }, include: PAYMENT_TARGET });
   if (!p) throw notFound('Оплату не знайдено');
   let lastAttempt: 'failure' | null = null;
-  if (opts.sync && p.status === 'PENDING') {
-    const r = await payments.fetchStatus(p.id).catch((e) => {
+  if (opts.sync && p.status === 'PENDING' && p.providerRef) {
+    const r = await payments.fetchStatus(p.providerRef).catch((e) => {
       console.error('payment status check failed', p!.id, e);
       return null;
     });
@@ -55,32 +55,48 @@ export async function checkoutInfo(paymentId: string, opts: { sync?: boolean } =
   };
 }
 
-/** C-06 button pressed: how the browser gets to the provider's page for that method. */
-export async function startCheckout(paymentId: string, method: PayMethod): Promise<Checkout> {
+/**
+ * C-06 button pressed: how the browser gets to the provider's page.
+ * A payment keeps at most one payable invoice, so an earlier one is settled or withdrawn first.
+ */
+export async function startCheckout(paymentId: string): Promise<Checkout> {
   const p = await prisma.payment.findUnique({ where: { id: paymentId }, include: PAYMENT_TARGET });
   if (!p) throw notFound('Оплату не знайдено');
   const target = p.booking ?? p.order;
   if (p.status !== 'PENDING' || target?.status !== 'AWAITING_PAYMENT') throw conflict('not_payable', 'Ця оплата вже неактуальна');
   if (target.holdExpiresAt && target.holdExpiresAt <= new Date()) throw conflict('hold_expired', 'Час на оплату вийшов');
-  return payments.createCheckout({
-    orderId: p.id,
+  const resultUrl = `${config.publicUrl}/pay/${p.id}?returned=1`;
+
+  if (p.providerRef) {
+    const earlier = await payments.fetchStatus(p.providerRef);
+    // Already paid or being paid: show the waiting page rather than offer a second charge.
+    if (earlier?.status === 'success') await handlePaymentCallback(earlier);
+    if (earlier && (earlier.status === 'success' || (earlier.status === 'pending' && !earlier.unpaid))) {
+      return { mode: 'redirect', url: resultUrl };
+    }
+    if (earlier?.unpaid) await payments.withdrawCheckout(p.providerRef);
+  }
+
+  const { checkout, providerRef } = await payments.createCheckout({
+    reference: p.id,
     amount: p.amount,
-    method,
     description: p.booking ? `Бронювання на ${formatDayUk(p.booking.date)}` : `Замовлення №${p.order!.number}`,
-    resultUrl: `${config.publicUrl}/pay/${p.id}?returned=1`,
-    serverUrl: `${config.publicUrl}/api/payments/callback`,
+    resultUrl,
+    callbackUrl: `${config.publicUrl}/api/payments/callback`,
     expiresAt: target.holdExpiresAt,
   });
+  if (providerRef) await prisma.payment.update({ where: { id: p.id }, data: { providerRef } });
+  return checkout;
 }
 
-/** Provider callback (LiqPay server_url). Idempotent. */
+/** Provider callback. Idempotent. */
 export async function handlePaymentCallback(r: CallbackResult) {
-  const ids = await prisma.payment.findUnique({ where: { id: r.orderId }, select: { bookingId: true, orderId: true } });
+  const ids = await prisma.payment.findUnique({ where: { id: r.reference }, select: { bookingId: true, orderId: true } });
   if (!ids) throw notFound('Unknown payment');
   const lateRefundIds: string[] = [];
   // The payment is read under the lock of what it pays for, so a duplicate callback or a cancel can't interleave.
   const settle: Change<FullBooking | FullOrder, void> = async (target, tx, out) => {
-    const p = await tx.payment.findUniqueOrThrow({ where: { id: r.orderId }, include: { booking: true, order: true } });
+    const p = await tx.payment.findUniqueOrThrow({ where: { id: r.reference }, include: { booking: true, order: true } });
     if (p.status === 'PAID') return; // duplicate callback
     if (r.status === 'pending') return; // not final yet (3-D Secure, processing…): wait for the final callback
     if (r.status !== 'success') {

@@ -54,7 +54,7 @@ export async function attemptRefund(id: string) {
   });
   if (!r || r.status !== 'PENDING' || r.manual || !r.payment) return;
 
-  const res = await payments.refund(r.payment.id, r.amount);
+  const res = await payments.refund(r.payment.providerRef!, r.amount, r.id);
   const attempts = r.attempts + 1;
   if (res.ok) {
     await prisma.refund.update({ where: { id }, data: { status: 'DONE', attempts, completedAt: new Date() } });
