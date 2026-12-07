@@ -5,6 +5,7 @@ import { newPaymentId, randomToken } from '../lib/crypto.js';
 import { formatPhone } from '../lib/phone.js';
 import { formatDayUk, isBeforeDayStart, isBookableDay, now, todayIso } from '../lib/time.js';
 import { log } from './history.js';
+import { lockBooking } from './locks.js';
 import { Outbox, T, bookingLink } from './messages.js';
 import { createRefund } from './refunds.js';
 import { getSettings } from './settings.js';
@@ -192,13 +193,17 @@ export interface CancelOptions {
   /** Owner only: refund even after the day started (owner can't provide the costume, BR-22) or withhold it (doesn't fit, BR-21). */
   refundOverride?: boolean;
   reason?: string;
+  /** For jobs: the condition they selected the booking by, checked again under the lock. */
+  onlyIf?: (b: FullBooking) => boolean;
 }
 
 /** Cancels some or all costumes of a booking. Returns the amount refunded. */
 export async function cancelBookingLines(bookingId: string, lineIds: string[] | 'ALL', opts: CancelOptions) {
   const out = new Outbox();
   const res = await prisma.$transaction(async (tx) => {
+    await lockBooking(tx, bookingId);
     const b = await loadBooking(tx, { id: bookingId });
+    if (opts.onlyIf && !opts.onlyIf(b)) throw conflict('changed', 'Бронювання вже змінилося.');
     assertChangeable(b);
     const active = activeLines(b);
     const targets = lineIds === 'ALL' ? active : active.filter((l) => lineIds.includes(l.id));
@@ -254,6 +259,7 @@ export async function cancelBookingLines(bookingId: string, lineIds: string[] | 
 /** Swap one costume for another free the same day (BR-6, BR-32; FR-25). */
 export async function swapCostume(bookingId: string, lineId: string, newCostumeId: string, actor: Actor) {
   return prisma.$transaction(async (tx) => {
+    await lockBooking(tx, bookingId);
     const b = await loadBooking(tx, { id: bookingId });
     assertChangeable(b);
     const line = activeLines(b).find((l) => l.id === lineId);
@@ -276,6 +282,7 @@ export async function swapCostume(bookingId: string, lineId: string, newCostumeI
 
 export async function markPickedUp(bookingId: string) {
   return prisma.$transaction(async (tx) => {
+    await lockBooking(tx, bookingId);
     const b = await loadBooking(tx, { id: bookingId });
     if (b.status !== 'BOOKED') throw conflict('bad_status', b.status === 'AWAITING_PAYMENT' ? 'Плату за бронювання ще не отримано' : 'Бронювання не можна видати');
     if (b.date > todayIso()) throw conflict('too_early', 'Видати можна лише в день бронювання');
@@ -286,6 +293,7 @@ export async function markPickedUp(bookingId: string) {
 
 export async function markFinished(bookingId: string) {
   return prisma.$transaction(async (tx) => {
+    await lockBooking(tx, bookingId);
     const b = await loadBooking(tx, { id: bookingId });
     if (b.status !== 'PICKED_UP') throw conflict('bad_status', 'Спочатку позначте бронювання як видане');
     await tx.booking.update({ where: { id: b.id }, data: { status: 'FINISHED' } });
@@ -295,12 +303,15 @@ export async function markFinished(bookingId: string) {
 
 /** C-06·1: planned arrival times, for the owner's preparation only. */
 export async function setPlannedTimes(bookingId: string, pickup: string | null, ret: string | null) {
-  const b = await prisma.booking.findUnique({ where: { id: bookingId } });
-  if (!b) throw notFound();
-  if (!['AWAITING_PAYMENT', 'BOOKED'].includes(b.status)) throw conflict('bad_status', 'Час уже не можна змінити');
-  await prisma.booking.update({ where: { id: bookingId }, data: { plannedPickupSlot: pickup, plannedReturnSlot: ret } });
-  await log(prisma, 'BOOKING', bookingId, 'Вказано плановий час', 'CUSTOMER', {
-    details: [pickup && `отримання ${pickup}`, ret && `повернення ${ret}`].filter(Boolean).join(', ') || 'очищено',
+  await prisma.$transaction(async (tx) => {
+    await lockBooking(tx, bookingId);
+    const b = await tx.booking.findUnique({ where: { id: bookingId } });
+    if (!b) throw notFound();
+    if (!['AWAITING_PAYMENT', 'BOOKED'].includes(b.status)) throw conflict('bad_status', 'Час уже не можна змінити');
+    await tx.booking.update({ where: { id: bookingId }, data: { plannedPickupSlot: pickup, plannedReturnSlot: ret } });
+    await log(tx, 'BOOKING', bookingId, 'Вказано плановий час', 'CUSTOMER', {
+      details: [pickup && `отримання ${pickup}`, ret && `повернення ${ret}`].filter(Boolean).join(', ') || 'очищено',
+    });
   });
 }
 
@@ -343,28 +354,37 @@ export async function takeOutOfRental(costumeId: string) {
 // ---------- scheduled (BR-17, BR-28) ----------
 
 export async function expireBookingHolds() {
+  const isExpired = (b: Booking) => b.status === 'AWAITING_PAYMENT' && !!b.holdExpiresAt && b.holdExpiresAt < new Date();
   const expired = await prisma.booking.findMany({
     where: { status: 'AWAITING_PAYMENT', holdExpiresAt: { lt: new Date() } },
     select: { id: true },
   });
   for (const { id } of expired) {
     try {
-      await cancelBookingLines(id, 'ALL', { actor: 'SYSTEM', refundOverride: false, reason: 'Не сплачено за 20 хвилин' });
+      await cancelBookingLines(id, 'ALL', { actor: 'SYSTEM', refundOverride: false, reason: 'Не сплачено за 20 хвилин', onlyIf: isExpired });
     } catch (e) {
-      if (!(e instanceof AppError)) throw e;
+      // AppError: the booking changed since it was listed, so there is nothing to do.
+      if (!(e instanceof AppError)) console.error('hold expiry failed for booking', id, e);
     }
   }
   return expired.length;
 }
 
 export async function markNoShows() {
-  const due = await prisma.booking.findMany({ where: { status: 'BOOKED', date: { lt: todayIso() } }, include: fullInclude });
-  for (const b of due) {
-    await prisma.$transaction(async (tx) => {
-      await tx.costumeDayLock.deleteMany({ where: { bookingCostume: { bookingId: b.id } } });
-      await tx.booking.update({ where: { id: b.id }, data: { status: 'NO_SHOW' } });
-      await log(tx, 'BOOKING', b.id, 'Неявка', 'SYSTEM', { details: 'не забрали до кінця дня; плата не повертається' });
-    });
+  const due = await prisma.booking.findMany({ where: { status: 'BOOKED', date: { lt: todayIso() } }, select: { id: true } });
+  for (const { id } of due) {
+    try {
+      await prisma.$transaction(async (tx) => {
+        await lockBooking(tx, id);
+        const b = await loadBooking(tx, { id });
+        if (b.status !== 'BOOKED' || b.date >= todayIso()) return;
+        await tx.costumeDayLock.deleteMany({ where: { bookingCostume: { bookingId: id } } });
+        await tx.booking.update({ where: { id }, data: { status: 'NO_SHOW' } });
+        await log(tx, 'BOOKING', id, 'Неявка', 'SYSTEM', { details: 'не забрали до кінця дня; плата не повертається' });
+      });
+    } catch (e) {
+      console.error('no-show marking failed for booking', id, e);
+    }
   }
   return due.length;
 }
