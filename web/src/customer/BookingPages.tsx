@@ -274,7 +274,7 @@ export function BookingPage() {
       {b.status !== 'CANCELED' && b.status !== 'NO_SHOW' && (
         <section className="pad sec">
           <div className="card">
-            <div className="kv"><span>{paid ? 'Сплачено онлайн' : 'До сплати онлайн'}</span><b>{money(n * b.bookingFee)}</b></div>
+            <div className="kv"><span>{!paid ? 'До сплати онлайн' : b.feePaidBy === 'OWNER_MARKED' ? 'Сплачено' : 'Сплачено онлайн'}</span><b>{money(n * b.bookingFee)}</b></div>
             <div className="kv"><span>{b.status === 'PICKED_UP' || b.status === 'FINISHED' ? 'Сплачено при отриманні' : 'При отриманні'}<br /><span className="n-meta">решта {money(n * (b.price - b.bookingFee))} · застава {money(n * b.deposit)}</span></span><b>{money(n * (b.price - b.bookingFee + b.deposit))}</b></div>
           </div>
         </section>

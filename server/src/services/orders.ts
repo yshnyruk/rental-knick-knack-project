@@ -11,7 +11,7 @@ import {
   activeQty,
   cancelLines,
   codPrepayment,
-  itemsTotal,
+  orderTotal,
   parcelReturnedRefund,
   totalWeight,
   type OrderMoneyState,
@@ -33,7 +33,6 @@ export const moneyState = (o: FullOrder): OrderMoneyState => ({
   prepayment: o.prepayment,
 });
 
-export const orderTotal = (o: FullOrder) => itemsTotal(o.lines) + o.deliveryCharge;
 
 const itemsText = (lines: { name: string; quantity: number; canceledQty?: number }[]) =>
   lines

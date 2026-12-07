@@ -17,6 +17,17 @@ export const activeQty = (l: LineQty) => l.quantity - l.canceledQty;
 
 export const itemsTotal = (lines: LineQty[]) => lines.reduce((s, l) => s + l.unitPrice * activeQty(l), 0);
 
+export const orderTotal = (o: { lines: LineQty[]; deliveryCharge: number }) => itemsTotal(o.lines) + o.deliveryCharge;
+
+/** How much of a payment is back with the customer, for O-10 (E-09). Refunds still owed don't count. */
+export function returnedState(amount: number, refunds: { amount: number; status: string }[]): 'ONLINE' | 'PERSONALLY' | 'PARTLY' | null {
+  const back = refunds.filter((r) => r.status === 'DONE' || r.status === 'RETURNED_PERSONALLY');
+  const sum = back.reduce((s, r) => s + r.amount, 0);
+  if (sum === 0) return null;
+  if (sum < amount) return 'PARTLY';
+  return back.every((r) => r.status === 'RETURNED_PERSONALLY') ? 'PERSONALLY' : 'ONLINE';
+}
+
 export const totalWeight = (lines: LineQty[]) => lines.reduce((s, l) => s + l.weightGrams * activeQty(l), 0);
 
 /**

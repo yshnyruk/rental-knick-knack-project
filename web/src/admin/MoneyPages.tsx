@@ -54,6 +54,7 @@ export function ReturnsPage() {
 
 interface ReturnDetail {
   id: string;
+  returnUntil: string | null;
   status: string;
   reason: string;
   comment: string | null;
@@ -88,7 +89,6 @@ export function ReturnDetailPage() {
   const r = q.data!;
   const [t, tone] = STATUS[r.status];
   const online = r.order.paymentMethod === 'ONLINE';
-  const until = r.order.receivedAt ? new Date(new Date(r.order.receivedAt).getTime() + 14 * 864e5) : null;
   const act = async (path: string, body: unknown, ok: string) => {
     const res = await run(() => api.post(`/admin/returns/${id}/${path}`, body), ok);
     if (res) qc.invalidateQueries({ queryKey: ['admin'] });
@@ -108,7 +108,7 @@ export function ReturnDetailPage() {
           <div className="kv"><span>Кошти повернути</span><span className="title-sm">{online ? 'На картку автоматично' : r.cashRefundMethod === 'CASH' ? 'Готівкою' : `На картку ${r.cardNumber ? '•••• ' + r.cardLast4 : ''}`}</span></div>
           <div className="kv kv--total"><span>До повернення</span><b>{money(r.amount)}</b></div>
         </div>
-        <p className="n-meta mt-2">Доставку не повертаємо.{r.order.receivedAt && until ? ` Отримано ${dayMonth(kyivIso(r.order.receivedAt))} — 14 днів до ${dayMonth(kyivIso(until))}.` : ''}</p>
+        <p className="n-meta mt-2">Доставку не повертаємо.{r.order.receivedAt && r.returnUntil ? ` Отримано ${dayMonth(kyivIso(r.order.receivedAt))} — 14 днів до ${dayMonth(r.returnUntil)}.` : ''}</p>
       </section>
 
       {r.photos.length > 0 && (
@@ -175,7 +175,7 @@ export function ReturnDetailPage() {
 interface Payments {
   attention: { id: string; amount: number; status: string; manual: boolean; attempts: number; description: string; customer: { name: string; phone: string } | null; createdAt: string }[];
   autoRefunded: { id: string; amount: number; status: string; description: string; customer: { name: string; phone: string } | null; createdAt: string }[];
-  payments: { id: string; kind: string; amount: number; status: string; method: string | null; kept: boolean; bookingId: string | null; bookingDate: string | null; orderId: string | null; orderNumber: number | null; customer: string; createdAt: string }[];
+  payments: { id: string; kind: string; amount: number; status: string; method: string | null; kept: boolean; returned: 'ONLINE' | 'PERSONALLY' | 'PARTLY' | null; bookingId: string | null; bookingDate: string | null; orderId: string | null; orderNumber: number | null; customer: string; createdAt: string }[];
 }
 
 /** O-10 payments and refunds: flagged refunds first. */
@@ -189,6 +189,9 @@ export function PaymentsPage() {
   const label = (x: Payments['payments'][number]) => {
     if (x.kind === 'CASH') return ['Готівкою при самовивозі', x.status === 'PAID' ? 'success' : 'neutral'];
     if (x.status === 'PENDING') return ['Очікує оплати', 'warning'];
+    if (x.returned === 'ONLINE') return ['Повернено', 'neutral'];
+    if (x.returned === 'PERSONALLY') return ['Повернено особисто', 'neutral'];
+    if (x.returned === 'PARTLY') return ['Повернено частково', 'neutral'];
     if (x.method === 'OWNER_MARKED') return ['Позначено як оплачене', 'neutral'];
     if (x.kept) return ['Передоплату залишено', 'neutral'];
     return ['Оплачено онлайн', 'success'];

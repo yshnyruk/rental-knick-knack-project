@@ -18,7 +18,7 @@ import {
 } from '../services/bookings.js';
 import { cancelOrder, markCollected, markParcelReturned, markSent } from '../services/orders.js';
 import { loadBooking, loadOrder } from '../services/changes.js';
-import { decideReturn, markCashReturned, markItemsReceived, revealCard } from '../services/returns.js';
+import { decideReturn, markCashReturned, markItemsReceived, returnWindowEnd, revealCard } from '../services/returns.js';
 import { markReturnedPersonally } from '../services/refunds.js';
 import { recount } from '../services/stock.js';
 import { historyOf } from '../services/history.js';
@@ -26,6 +26,7 @@ import { getSettings } from '../services/settings.js';
 import { deletePhoto, savePhoto } from '../integrations/storage/local.js';
 import { costumeOut, itemOut, photoUrls, shopOut } from './serialize.js';
 import { bookingView, orderView } from './views.js';
+import { activeQty, itemsTotal, orderTotal, returnedState, returnRefund } from '../domain/orderMoney.js';
 
 const MAX_PHOTOS = 6;
 const hryvnias = z.number().min(0).max(1_000_000);
@@ -217,8 +218,8 @@ export async function adminRoutes(app: FastifyInstance) {
         paymentMethod: o.paymentMethod,
         name: o.customer.name,
         phone: o.customer.phone,
-        items: o.lines.filter((l) => l.quantity > l.canceledQty).map((l) => (l.quantity - l.canceledQty > 1 ? `${l.name} × ${l.quantity - l.canceledQty}` : l.name)),
-        total: o.lines.reduce((s, l) => s + l.unitPrice * (l.quantity - l.canceledQty), 0) + o.deliveryCharge,
+        items: o.lines.filter((l) => activeQty(l) > 0).map((l) => (activeQty(l) > 1 ? `${l.name} × ${activeQty(l)}` : l.name)),
+        total: orderTotal(o),
         createdAt: o.createdAt,
         pickupDeadline: o.pickupDeadline,
         trackingNumber: o.trackingNumber,
@@ -276,7 +277,7 @@ export async function adminRoutes(app: FastifyInstance) {
         orderNumber: r.order.number,
         name: r.order.customer.name,
         items: r.lines.map((l) => (l.quantity > 1 ? `${l.orderLine.name} × ${l.quantity}` : l.orderLine.name)),
-        amount: r.lines.reduce((s, l) => s + l.orderLine.unitPrice * l.quantity, 0),
+        amount: returnRefund(r.lines.map((l) => ({ quantity: l.quantity, unitPrice: l.orderLine.unitPrice }))),
         createdAt: r.createdAt,
       })),
     };
@@ -315,7 +316,8 @@ export async function adminRoutes(app: FastifyInstance) {
         customer: { name: r.order.customer.name, phone: r.order.customer.phone },
       },
       lines: r.lines.map((l) => ({ name: l.orderLine.name, quantity: l.quantity, ordered: l.orderLine.quantity, unitPrice: l.orderLine.unitPrice })),
-      amount: r.lines.reduce((s, l) => s + l.orderLine.unitPrice * l.quantity, 0),
+      amount: returnRefund(r.lines.map((l) => ({ quantity: l.quantity, unitPrice: l.orderLine.unitPrice }))),
+      returnUntil: returnWindowEnd(r.order)?.toISODate() ?? null,
       refunds: r.refunds.map((x) => ({ id: x.id, status: x.status, amount: x.amount })),
       history: await historyOf(prisma, 'RETURN', id),
     };
@@ -348,7 +350,7 @@ export async function adminRoutes(app: FastifyInstance) {
       prisma.refund.findMany({ where: { reason: 'LATE_PAYMENT' }, include: refundInclude, orderBy: { createdAt: 'desc' }, take: 20 }),
       prisma.payment.findMany({
         where: { status: { in: ['PAID', 'PENDING'] } },
-        include: { booking: { include: { customer: true } }, order: { include: { customer: true } } },
+        include: { booking: { include: { customer: true } }, order: { include: { customer: true } }, refunds: true },
         orderBy: { createdAt: 'desc' },
         take: 50,
       }),
@@ -367,6 +369,7 @@ export async function adminRoutes(app: FastifyInstance) {
           status: p.status,
           method: p.method,
           kept: p.kept,
+          returned: returnedState(p.amount, p.refunds),
           bookingId: p.bookingId,
           bookingDate: p.booking?.date ?? null,
           orderId: p.orderId,
@@ -377,10 +380,11 @@ export async function adminRoutes(app: FastifyInstance) {
         ...cashPickup.map((o) => ({
           id: `cash-${o.id}`,
           kind: 'CASH' as const,
-          amount: o.lines.reduce((s, l) => s + l.unitPrice * (l.quantity - l.canceledQty), 0),
+          amount: itemsTotal(o.lines),
           status: o.status === 'COLLECTED' ? 'PAID' : 'PENDING',
           method: null,
           kept: false,
+          returned: null,
           bookingId: null,
           bookingDate: null,
           orderId: o.id,
