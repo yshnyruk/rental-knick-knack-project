@@ -41,6 +41,9 @@ describe('Plata statuses', () => {
     for (const paymentMethod of ['pan', 'monobank', 'wallet', 'direct']) expect(toResult({ ...invoice, paymentInfo: { paymentMethod } }).method).toBe('CARD');
     expect(toResult({ ...invoice, paymentInfo: { paymentMethod: 'google' } }).method).toBe('GOOGLE_PAY');
   });
+  it('says when the invoice last changed, which for a payment is when it was made', () => {
+    expect(toResult({ ...invoice, modifiedDate: '2026-12-07T20:51:21Z' }).at).toEqual(new Date('2026-12-07T20:51:21Z'));
+  });
   it('refuses another currency', () => {
     expect(() => toResult({ ...invoice, ccy: 840 })).toThrow(/currency/);
   });

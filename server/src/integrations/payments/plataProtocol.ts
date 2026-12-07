@@ -32,5 +32,6 @@ export function toResult(p: Record<string, unknown>): CallbackResult {
     ...(status === 'pending' ? { unpaid: s === 'created' } : {}),
     amount: Number(p.amount),
     method: METHODS[info?.paymentMethod ?? ''] ?? 'CARD',
+    ...(p.modifiedDate ? { at: new Date(String(p.modifiedDate)) } : {}),
   };
 }

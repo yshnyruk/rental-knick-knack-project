@@ -62,10 +62,11 @@ export function PaymentPage() {
   if (q.isLoading) return <Loading />;
   if (q.error) return <ErrorState error={q.error} retry={() => q.refetch()} />;
   const p = q.data!;
-  const expired = p.status === 'EXPIRED' || (cd && cd.ms === 0);
+  const waitingForBank = returned && p.status === 'PENDING' && !p.lastAttempt;
+  // Back from the bank with no answer yet: the server keeps the hold, so don't call it canceled.
+  const expired = p.status === 'EXPIRED' || (cd && cd.ms === 0 && !waitingForBank);
   const what = p.bookingDate ? `Плата за бронювання · ${dayMonth(p.bookingDate)}` : p.kind === 'COD_PREPAYMENT' ? `Передоплата · замовлення №${p.orderNumber}` : `Замовлення №${p.orderNumber}`;
 
-  const waitingForBank = returned && p.status === 'PENDING' && !p.lastAttempt;
   const bankTimedOut = waitingForBank && Date.now() - returnedAt >= CONFIRM_WAIT_MS;
   const failed = state === 'failed' || (returned && p.lastAttempt === 'failure');
 
@@ -121,7 +122,7 @@ export function PaymentPage() {
       </div>
       {failed && !p.late && (
         <div className="pad mt-3">
-          <div className="note note--err"><Icon name="info" sm /><span><b>Оплата не пройшла.</b> Банк відхилив оплату. Гроші не списано. Спробуйте ще раз або оберіть інший спосіб.</span></div>
+          <div className="note note--err"><Icon name="info" sm /><span><b>Оплата не пройшла.</b> Банк відхилив оплату. Гроші не списано. Спробуйте ще раз.</span></div>
         </div>
       )}
       {p.late && (

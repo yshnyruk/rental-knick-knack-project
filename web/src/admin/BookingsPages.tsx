@@ -258,7 +258,7 @@ export function OwnerBookingPage() {
               {b.canChange && l.status === 'BOOKED' && (
                 <div className="row" style={{ width: '100%', flexWrap: 'wrap' }}>
                   <button className="n-btn n-btn--secondary n-btn--sm" onClick={() => setSwapLine(l.id)}>Замінити</button>
-                  <button className="n-btn n-btn--ghost n-btn--sm" style={{ color: 'var(--error)' }} onClick={() => setCancelLine(l.id)}>Скасувати</button>
+                  {b.status !== 'AWAITING_PAYMENT' && <button className="n-btn n-btn--ghost n-btn--sm" style={{ color: 'var(--error)' }} onClick={() => setCancelLine(l.id)}>Скасувати</button>}
                 </div>
               )}
             </div>
