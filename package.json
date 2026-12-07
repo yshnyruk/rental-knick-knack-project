@@ -2,7 +2,10 @@
   "name": "nazva",
   "private": true,
   "version": "0.1.0",
-  "workspaces": ["server", "web"],
+  "workspaces": [
+    "server",
+    "web"
+  ],
   "scripts": {
     "db:up": "docker compose up -d db",
     "db:migrate": "npm run migrate -w server",
@@ -12,6 +15,10 @@
     "dev:web": "npm run dev -w web",
     "build": "npm run build -w server && npm run build -w web",
     "test": "npm test -w server",
+    "e2e": "playwright test",
     "typecheck": "npm run typecheck -w server && npm run typecheck -w web"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
   }
 }
