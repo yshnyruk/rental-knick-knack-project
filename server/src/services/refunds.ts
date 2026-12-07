@@ -2,7 +2,7 @@ import type { RefundReason } from '@prisma/client';
 import { prisma, type Db } from '../db.js';
 import { payments } from '../integrations/payments/index.js';
 import { formatPhone } from '../lib/phone.js';
-import { lockOrder } from './locks.js';
+import { changeOrder } from './changes.js';
 import { Outbox, T } from './messages.js';
 
 /**
@@ -76,9 +76,8 @@ export async function attemptRefund(id: string) {
 }
 
 async function onReturnRefunded(returnRequestId: string) {
-  await prisma.$transaction(async (tx) => {
-    const { orderId } = await tx.returnRequest.findUniqueOrThrow({ where: { id: returnRequestId }, select: { orderId: true } });
-    await lockOrder(tx, orderId);
+  const { orderId } = await prisma.returnRequest.findUniqueOrThrow({ where: { id: returnRequestId }, select: { orderId: true } });
+  await changeOrder(orderId, async (_, tx) => {
     const open = await tx.refund.count({ where: { returnRequestId, status: { in: ['PENDING', 'FLAGGED'] } } });
     if (open === 0) {
       await tx.returnRequest.update({ where: { id: returnRequestId }, data: { status: 'REFUNDED', refundedAt: new Date() } });

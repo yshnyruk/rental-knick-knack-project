@@ -5,11 +5,10 @@ import { decrypt, encrypt, isValidCard } from '../lib/crypto.js';
 import { kyiv, now, returnDeadline } from '../lib/time.js';
 import { returnRefund } from '../domain/orderMoney.js';
 import { log } from './history.js';
-import { lockOrder } from './locks.js';
-import { Outbox, T } from './messages.js';
+import { changeOrder, loadOrder, type Change, type FullOrder } from './changes.js';
+import { T } from './messages.js';
 import { attemptRefund, createRefund } from './refunds.js';
 import { getSettings } from './settings.js';
-import { loadOrder, type FullOrder } from './orders.js';
 
 /** BP-07, BR-27, BR-37, BR-46. */
 
@@ -55,10 +54,8 @@ export interface ReturnInput {
 
 export async function requestReturn(orderToken: string, input: ReturnInput) {
   const { id: orderId } = await loadOrder(prisma, { accessToken: orderToken });
-  return prisma.$transaction(async (tx) => {
-    // Eligibility depends on the requests that already exist, so it is checked under the order lock (BR-27).
-    await lockOrder(tx, orderId);
-    const o = await loadOrder(tx, { id: orderId });
+  // Eligibility depends on the requests that already exist, so it is checked under the order lock (BR-27).
+  return changeOrder(orderId, async (o, tx) => {
     const el = await returnEligibility(o, tx);
     if (!el.ok) {
       const msg = {
@@ -115,21 +112,21 @@ export async function requestReturn(orderToken: string, input: ReturnInput) {
   });
 }
 
-/** Locks the request's order, then reads the request, so its status can't change under the caller. */
-async function lockReturn(tx: Tx, id: string) {
-  const found = await tx.returnRequest.findUnique({ where: { id }, select: { orderId: true } });
-  if (!found) throw notFound();
-  await lockOrder(tx, found.orderId);
-  return tx.returnRequest.findUniqueOrThrow({
+const loadReturn = (tx: Tx, id: string) =>
+  tx.returnRequest.findUniqueOrThrow({
     where: { id },
     include: { order: { include: { customer: true, lines: true } }, lines: { include: { orderLine: true } } },
   });
+
+/** Changes a return request under its order's lock. */
+async function changeReturn<T>(id: string, run: Change<Awaited<ReturnType<typeof loadReturn>>, T>) {
+  const found = await prisma.returnRequest.findUnique({ where: { id }, select: { orderId: true } });
+  if (!found) throw notFound();
+  return changeOrder(found.orderId, async (_, tx, out) => run(await loadReturn(tx, id), tx, out));
 }
 
 export async function decideReturn(id: string, approve: boolean, reason?: string) {
-  const out = new Outbox();
-  await prisma.$transaction(async (tx) => {
-    const rr = await lockReturn(tx, id);
+  await changeReturn(id, async (rr, tx, out) => {
     if (rr.status !== 'REQUESTED') throw conflict('bad_status', 'Запит уже розглянуто');
     if (!approve && !reason?.trim()) throw badRequest('Вкажіть причину відмови', { field: 'reason' });
     const settings = await getSettings(tx);
@@ -146,14 +143,12 @@ export async function decideReturn(id: string, approve: boolean, reason?: string
       T.mt06({ name: rr.order.customer.name, number: rr.order.number, approved: approve, address: settings.pickupAddress, reason: reason?.trim() }),
     );
   });
-  await out.flush();
 }
 
 /** Items arrived: online-paid orders are refunded automatically; cash-paid orders wait for the owner. */
 export async function markItemsReceived(id: string) {
   const refundIds: string[] = [];
-  await prisma.$transaction(async (tx) => {
-    const rr = await lockReturn(tx, id);
+  await changeReturn(id, async (rr, tx) => {
     if (rr.status !== 'APPROVED') throw conflict('bad_status', 'Спочатку схваліть запит');
     const amount = returnRefund(rr.lines.map((l) => ({ unitPrice: l.orderLine.unitPrice, quantity: l.quantity })));
     await tx.returnRequest.update({ where: { id }, data: { status: 'ITEMS_RECEIVED', itemsReceivedAt: new Date() } });
@@ -178,8 +173,7 @@ export async function markItemsReceived(id: string) {
 
 /** Cash-paid orders: the owner returned the money personally (FR-57). The stored card number is erased. */
 export async function markCashReturned(id: string, how: CashRefundMethod) {
-  await prisma.$transaction(async (tx) => {
-    const rr = await lockReturn(tx, id);
+  await changeReturn(id, async (rr, tx) => {
     if (rr.status !== 'ITEMS_RECEIVED') throw conflict('bad_status', 'Спочатку позначте, що товари отримано');
     if (rr.order.paymentMethod === 'ONLINE') throw conflict('online', 'Онлайн-оплата повертається автоматично');
     await tx.returnRequest.update({

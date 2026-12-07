@@ -1,11 +1,11 @@
-import { Prisma, type Settings, type Actor, type Booking, type BookingCostume, type Costume, type Customer } from '@prisma/client';
+import { Prisma, type Settings, type Actor, type Booking, type Costume } from '@prisma/client';
 import { prisma, type Tx } from '../db.js';
 import { AppError, badRequest, conflict, notFound } from '../lib/errors.js';
 import { newPaymentId, randomToken } from '../lib/crypto.js';
 import { formatPhone } from '../lib/phone.js';
 import { formatDayUk, isBeforeDayStart, isBookableDay, now, todayIso } from '../lib/time.js';
 import { log } from './history.js';
-import { lockBooking } from './locks.js';
+import { changeBooking, loadBooking, type FullBooking } from './changes.js';
 import { Outbox, T, bookingLink } from './messages.js';
 import { createRefund } from './refunds.js';
 import { getSettings } from './settings.js';
@@ -13,19 +13,10 @@ import { upsertCustomer, type CustomerInput } from './customers.js';
 
 export const HOLD_MINUTES = 20;
 
-type LineWithCostume = BookingCostume & { costume: Costume };
-export type FullBooking = Booking & { customer: Customer; costumes: LineWithCostume[] };
-
-const fullInclude = { customer: true, costumes: { include: { costume: true } } } as const;
+type LineWithCostume = FullBooking['costumes'][number];
 
 export const activeLines = (b: { costumes: LineWithCostume[] }) => b.costumes.filter((l) => l.status === 'BOOKED');
 const names = (lines: LineWithCostume[]) => lines.map((l) => l.costume.name).join(', ');
-
-export async function loadBooking(db: Tx | typeof prisma, where: { id: string } | { accessToken: string }): Promise<FullBooking> {
-  const b = await db.booking.findUnique({ where, include: fullInclude });
-  if (!b) throw notFound('Бронювання не знайдено');
-  return b;
-}
 
 // ---------- availability (FR-02, FR-05, FR-08) ----------
 
@@ -155,8 +146,7 @@ function queueConfirmation(out: Outbox, b: FullBooking, s: Settings) {
 }
 
 /** Called by the payment callback while the hold is still valid. */
-export async function confirmBookingPaid(tx: Tx, bookingId: string, out: Outbox) {
-  const b = await loadBooking(tx, { id: bookingId });
+export async function confirmBookingPaid(tx: Tx, b: FullBooking, out: Outbox) {
   await tx.booking.update({
     where: { id: b.id },
     data: { status: 'BOOKED', feePaidBy: 'ONLINE', holdExpiresAt: null },
@@ -199,10 +189,7 @@ export interface CancelOptions {
 
 /** Cancels some or all costumes of a booking. Returns the amount refunded. */
 export async function cancelBookingLines(bookingId: string, lineIds: string[] | 'ALL', opts: CancelOptions) {
-  const out = new Outbox();
-  const res = await prisma.$transaction(async (tx) => {
-    await lockBooking(tx, bookingId);
-    const b = await loadBooking(tx, { id: bookingId });
+  return changeBooking(bookingId, async (b, tx, out) => {
     if (opts.onlyIf && !opts.onlyIf(b)) throw conflict('changed', 'Бронювання вже змінилося.');
     assertChangeable(b);
     const active = activeLines(b);
@@ -252,15 +239,11 @@ export async function cancelBookingLines(bookingId: string, lineIds: string[] | 
     }
     return { refunded: amount, whole };
   });
-  await out.flush();
-  return res;
 }
 
 /** Swap one costume for another free the same day (BR-6, BR-32; FR-25). */
 export async function swapCostume(bookingId: string, lineId: string, newCostumeId: string, actor: Actor) {
-  return prisma.$transaction(async (tx) => {
-    await lockBooking(tx, bookingId);
-    const b = await loadBooking(tx, { id: bookingId });
+  return changeBooking(bookingId, async (b, tx) => {
     assertChangeable(b);
     const line = activeLines(b).find((l) => l.id === lineId);
     if (!line) throw notFound('Костюм у бронюванні не знайдено');
@@ -281,9 +264,7 @@ export async function swapCostume(bookingId: string, lineId: string, newCostumeI
 // ---------- pickup & return (BP-02, FR-42) ----------
 
 export async function markPickedUp(bookingId: string) {
-  return prisma.$transaction(async (tx) => {
-    await lockBooking(tx, bookingId);
-    const b = await loadBooking(tx, { id: bookingId });
+  return changeBooking(bookingId, async (b, tx) => {
     if (b.status !== 'BOOKED') throw conflict('bad_status', b.status === 'AWAITING_PAYMENT' ? 'Плату за бронювання ще не отримано' : 'Бронювання не можна видати');
     if (b.date > todayIso()) throw conflict('too_early', 'Видати можна лише в день бронювання');
     await tx.booking.update({ where: { id: b.id }, data: { status: 'PICKED_UP' } });
@@ -292,9 +273,7 @@ export async function markPickedUp(bookingId: string) {
 }
 
 export async function markFinished(bookingId: string) {
-  return prisma.$transaction(async (tx) => {
-    await lockBooking(tx, bookingId);
-    const b = await loadBooking(tx, { id: bookingId });
+  return changeBooking(bookingId, async (b, tx) => {
     if (b.status !== 'PICKED_UP') throw conflict('bad_status', 'Спочатку позначте бронювання як видане');
     await tx.booking.update({ where: { id: b.id }, data: { status: 'FINISHED' } });
     await log(tx, 'BOOKING', b.id, 'Усі костюми повернуто · завершено', 'OWNER');
@@ -303,10 +282,7 @@ export async function markFinished(bookingId: string) {
 
 /** C-06·1: planned arrival times, for the owner's preparation only. */
 export async function setPlannedTimes(bookingId: string, pickup: string | null, ret: string | null) {
-  await prisma.$transaction(async (tx) => {
-    await lockBooking(tx, bookingId);
-    const b = await tx.booking.findUnique({ where: { id: bookingId } });
-    if (!b) throw notFound();
+  await changeBooking(bookingId, async (b, tx) => {
     if (!['AWAITING_PAYMENT', 'BOOKED'].includes(b.status)) throw conflict('bad_status', 'Час уже не можна змінити');
     await tx.booking.update({ where: { id: bookingId }, data: { plannedPickupSlot: pickup, plannedReturnSlot: ret } });
     await log(tx, 'BOOKING', bookingId, 'Вказано плановий час', 'CUSTOMER', {
@@ -374,9 +350,7 @@ export async function markNoShows() {
   const due = await prisma.booking.findMany({ where: { status: 'BOOKED', date: { lt: todayIso() } }, select: { id: true } });
   for (const { id } of due) {
     try {
-      await prisma.$transaction(async (tx) => {
-        await lockBooking(tx, id);
-        const b = await loadBooking(tx, { id });
+      await changeBooking(id, async (b, tx) => {
         if (b.status !== 'BOOKED' || b.date >= todayIso()) return;
         await tx.costumeDayLock.deleteMany({ where: { bookingCostume: { bookingId: id } } });
         await tx.booking.update({ where: { id }, data: { status: 'NO_SHOW' } });

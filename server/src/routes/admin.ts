@@ -9,7 +9,6 @@ import { requireOwner } from '../app.js';
 import {
   cancelBookingLines,
   createBooking,
-  loadBooking,
   markFinished,
   markPickedUp,
   swapCostume,
@@ -17,7 +16,8 @@ import {
   takenOn,
   upcomingLinesFor,
 } from '../services/bookings.js';
-import { cancelOrder, loadOrder, markCollected, markParcelReturned, markSent } from '../services/orders.js';
+import { cancelOrder, markCollected, markParcelReturned, markSent } from '../services/orders.js';
+import { loadBooking, loadOrder } from '../services/changes.js';
 import { decideReturn, markCashReturned, markItemsReceived, revealCard } from '../services/returns.js';
 import { markReturnedPersonally, processDueRefunds } from '../services/refunds.js';
 import { historyOf } from '../services/history.js';

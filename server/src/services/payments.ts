@@ -8,8 +8,8 @@ import type { CallbackResult, Checkout, PayMethod } from '../integrations/paymen
 import { confirmBookingPaid } from './bookings.js';
 import { confirmOrderPaid } from './orders.js';
 import { log } from './history.js';
-import { lockBooking, lockOrder } from './locks.js';
-import { Outbox, T } from './messages.js';
+import { changeBooking, changeOrder, type Change, type FullBooking, type FullOrder } from './changes.js';
+import { T } from './messages.js';
 import { attemptRefund, createRefund } from './refunds.js';
 
 const PAYMENT_TARGET = { booking: true, order: true } as const;
@@ -75,15 +75,12 @@ export async function startCheckout(paymentId: string, method: PayMethod): Promi
 
 /** Provider callback (LiqPay server_url). Idempotent. */
 export async function handlePaymentCallback(r: CallbackResult) {
-  const out = new Outbox();
+  const ids = await prisma.payment.findUnique({ where: { id: r.orderId }, select: { bookingId: true, orderId: true } });
+  if (!ids) throw notFound('Unknown payment');
   const lateRefundIds: string[] = [];
-  await prisma.$transaction(async (tx) => {
-    // Lock what is being paid for before reading the payment, so a duplicate callback or a cancel can't interleave.
-    const ids = await tx.payment.findUnique({ where: { id: r.orderId }, select: { bookingId: true, orderId: true } });
-    if (ids?.bookingId) await lockBooking(tx, ids.bookingId);
-    if (ids?.orderId) await lockOrder(tx, ids.orderId);
-    const p = await tx.payment.findUnique({ where: { id: r.orderId }, include: { booking: { include: { customer: true } }, order: { include: { customer: true } } } });
-    if (!p) throw notFound('Unknown payment');
+  // The payment is read under the lock of what it pays for, so a duplicate callback or a cancel can't interleave.
+  const settle: Change<FullBooking | FullOrder, void> = async (target, tx, out) => {
+    const p = await tx.payment.findUniqueOrThrow({ where: { id: r.orderId }, include: { booking: true, order: true } });
     if (p.status === 'PAID') return; // duplicate callback
     if (r.status === 'pending') return; // not final yet (3-D Secure, processing…): wait for the final callback
     if (r.status !== 'success') {
@@ -98,16 +95,15 @@ export async function handlePaymentCallback(r: CallbackResult) {
       data: { status: 'PAID', method: r.method, providerRef: r.providerRef, paidAt: new Date() },
     });
 
-    const target = p.booking ?? p.order;
-    const stillHeld = target && target.status === 'AWAITING_PAYMENT' && target.holdExpiresAt && target.holdExpiresAt > new Date();
+    const stillHeld = target.status === 'AWAITING_PAYMENT' && target.holdExpiresAt && target.holdExpiresAt > new Date();
     if (stillHeld) {
-      if (p.booking) await confirmBookingPaid(tx, p.booking.id, out);
-      else await confirmOrderPaid(tx, p.order!.id, out);
+      if ('costumes' in target) await confirmBookingPaid(tx, target, out);
+      else await confirmOrderPaid(tx, target, out);
       return;
     }
 
     // Late payment: the hold ran out — refund in full and tell the owner (BR-29, MT-07).
-    const customer = p.booking?.customer ?? p.order!.customer;
+    const { customer } = target;
     const what = p.booking ? `бронювання на ${formatDayUk(p.booking.date)}` : `замовлення №${p.order!.number}`;
     const refund = await createRefund(tx, {
       amount: p.amount,
@@ -121,7 +117,8 @@ export async function handlePaymentCallback(r: CallbackResult) {
     out.owner('MT-07', T.mt07({ amount: p.amount, name: customer.name, phone: formatPhone(customer.phone), what }));
     if (p.bookingId) await log(tx, 'BOOKING', p.bookingId, 'Оплата надійшла після скасування — повернуто', 'SYSTEM');
     if (p.orderId) await log(tx, 'ORDER', p.orderId, 'Оплата надійшла після скасування — повернуто', 'SYSTEM');
-  });
-  await out.flush();
+  };
+  if (ids.bookingId) await changeBooking(ids.bookingId, settle);
+  else await changeOrder(ids.orderId!, settle);
   for (const id of lateRefundIds) await attemptRefund(id);
 }
