@@ -8,6 +8,7 @@ import type { CallbackResult, Checkout, PayMethod } from '../integrations/paymen
 import { confirmBookingPaid } from './bookings.js';
 import { confirmOrderPaid } from './orders.js';
 import { log } from './history.js';
+import { lockBooking, lockOrder } from './locks.js';
 import { Outbox, T } from './messages.js';
 import { attemptRefund, createRefund } from './refunds.js';
 
@@ -77,6 +78,10 @@ export async function handlePaymentCallback(r: CallbackResult) {
   const out = new Outbox();
   const lateRefundIds: string[] = [];
   await prisma.$transaction(async (tx) => {
+    // Lock what is being paid for before reading the payment, so a duplicate callback or a cancel can't interleave.
+    const ids = await tx.payment.findUnique({ where: { id: r.orderId }, select: { bookingId: true, orderId: true } });
+    if (ids?.bookingId) await lockBooking(tx, ids.bookingId);
+    if (ids?.orderId) await lockOrder(tx, ids.orderId);
     const p = await tx.payment.findUnique({ where: { id: r.orderId }, include: { booking: { include: { customer: true } }, order: { include: { customer: true } } } });
     if (!p) throw notFound('Unknown payment');
     if (p.status === 'PAID') return; // duplicate callback

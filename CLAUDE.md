@@ -51,6 +51,7 @@ npm run typecheck            # server + web
 - All cut-offs use Kyiv time via `server/src/lib/time.ts`. Never compare raw UTC dates for business rules.
 - Messages are queued in an `Outbox` and flushed **after** the DB transaction commits. MT texts are verbatim from docs/08 in `services/messages.ts`.
 - Every change to bookings, orders and return requests writes `ChangeLog` (FR-49) via `services/history.ts`.
+- Every change to a booking, order or return request takes the booking's or order's row lock first (`services/locks.ts`), then reads and checks. Jobs re-check their own condition under the lock.
 - Double booking is prevented by the `CostumeDayLock` unique index (costumeId, date), not by checks in code. Release the lock on cancel, swap, expiry and no-show.
 - Stock is decremented with a conditional `updateMany` (no overselling).
 - Customer pages are reached by unguessable access tokens (`/b/:token`, `/o/:token`), which serve as the guest link. Admin routes require the OWNER session; the owner signs in with `OWNER_EMAIL` + one-time code.

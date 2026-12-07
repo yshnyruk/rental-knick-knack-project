@@ -1,6 +1,6 @@
 import type { Actor, Customer, Item, Order, OrderLine, PostService } from '@prisma/client';
 import { prisma, type Tx } from '../db.js';
-import { badRequest, conflict, notFound } from '../lib/errors.js';
+import { AppError, badRequest, conflict, notFound } from '../lib/errors.js';
 import { newPaymentId, randomToken } from '../lib/crypto.js';
 import { formatPhone } from '../lib/phone.js';
 import { now, pickupDeadline, kyiv } from '../lib/time.js';
@@ -17,6 +17,7 @@ import {
   type OrderMoneyState,
 } from '../domain/orderMoney.js';
 import { log } from './history.js';
+import { lockOrder } from './locks.js';
 import { Outbox, T, orderLink } from './messages.js';
 import { createRefund } from './refunds.js';
 import { getSettings } from './settings.js';
@@ -222,12 +223,16 @@ export interface OrderCancelOptions {
   reason?: string;
   /** FR-50: the stock count was wrong — the canceled items' stock is set to 0 instead of restored. */
   stockWasWrong?: boolean;
+  /** For jobs: the condition they selected the order by, checked again under the lock. */
+  onlyIf?: (o: FullOrder) => boolean;
 }
 
 export async function cancelOrder(orderId: string, cancel: Record<string, number> | 'ALL', opts: OrderCancelOptions) {
   const out = new Outbox();
   const res = await prisma.$transaction(async (tx) => {
+    await lockOrder(tx, orderId);
     const o = await loadOrder(tx, { id: orderId });
+    if (opts.onlyIf && !opts.onlyIf(o)) throw conflict('changed', 'Замовлення вже змінилося.');
     if (!isCancelable(o)) {
       throw conflict('not_cancelable', o.status === 'SENT' ? 'Замовлення вже надіслано — скасувати не можна.' : 'Замовлення вже не можна скасувати.');
     }
@@ -297,6 +302,7 @@ export async function cancelOrder(orderId: string, cancel: Record<string, number
 
 export async function markCollected(orderId: string) {
   return prisma.$transaction(async (tx) => {
+    await lockOrder(tx, orderId);
     const o = await loadOrder(tx, { id: orderId });
     if (o.fulfilment !== 'PICKUP' || o.status !== 'PLACED') throw conflict('bad_status', 'Це замовлення не чекає на самовивіз');
     await tx.order.update({ where: { id: o.id }, data: { status: 'COLLECTED', receivedAt: new Date() } });
@@ -308,6 +314,7 @@ export async function markSent(orderId: string, trackingNumber: string) {
   const ttn = trackingNumber.replace(/\s/g, '');
   if (!/^[A-Za-z0-9]{6,30}$/.test(ttn)) throw badRequest('Вкажіть номер для відстеження', { field: 'trackingNumber' });
   const o = await prisma.$transaction(async (tx) => {
+    await lockOrder(tx, orderId);
     const o = await loadOrder(tx, { id: orderId });
     if (o.fulfilment !== 'POST' || o.status !== 'PLACED') throw conflict('bad_status', 'Це замовлення не чекає на відправлення');
     await tx.order.update({ where: { id: o.id }, data: { status: 'SENT', sentAt: new Date(), trackingNumber: ttn } });
@@ -321,6 +328,7 @@ export async function markSent(orderId: string, trackingNumber: string) {
 /** Parcel never collected came back (BR-47). */
 export async function markParcelReturned(orderId: string) {
   return prisma.$transaction(async (tx) => {
+    await lockOrder(tx, orderId);
     const o = await loadOrder(tx, { id: orderId });
     if (o.status !== 'SENT') throw conflict('bad_status', 'Позначити як повернуту можна лише надіслану посилку');
     for (const l of o.lines) {
@@ -342,10 +350,22 @@ export async function markParcelReturned(orderId: string) {
 
 // ---------- scheduled ----------
 
+/** Cancels each listed order that still matches `onlyIf` once it is locked. */
+async function cancelDue(due: { id: string }[], reason: string, onlyIf: (o: FullOrder) => boolean) {
+  for (const { id } of due) {
+    try {
+      await cancelOrder(id, 'ALL', { actor: 'SYSTEM', reason, onlyIf });
+    } catch (e) {
+      // AppError: the order changed since it was listed, so there is nothing to do.
+      if (!(e instanceof AppError)) console.error('scheduled cancel failed for order', id, e);
+    }
+  }
+  return due.length;
+}
+
 export async function expireOrderHolds() {
   const due = await prisma.order.findMany({ where: { status: 'AWAITING_PAYMENT', holdExpiresAt: { lt: new Date() } }, select: { id: true } });
-  for (const { id } of due) await cancelOrder(id, 'ALL', { actor: 'SYSTEM', reason: 'Не сплачено за 20 хвилин' }).catch(() => {});
-  return due.length;
+  return cancelDue(due, 'Не сплачено за 20 хвилин', (o) => o.status === 'AWAITING_PAYMENT' && !!o.holdExpiresAt && o.holdExpiresAt < new Date());
 }
 
 /** Pickup orders not collected within 3 days are canceled and refunded (BR-24). */
@@ -354,18 +374,24 @@ export async function cancelUncollectedPickups() {
     where: { status: 'PLACED', fulfilment: 'PICKUP', pickupDeadline: { lt: new Date() } },
     select: { id: true },
   });
-  for (const { id } of due) await cancelOrder(id, 'ALL', { actor: 'SYSTEM', reason: 'Не забрали протягом 3 днів' }).catch(() => {});
-  return due.length;
+  return cancelDue(due, 'Не забрали протягом 3 днів', (o) => o.status === 'PLACED' && o.fulfilment === 'PICKUP' && !!o.pickupDeadline && o.pickupDeadline < new Date());
 }
 
 /** Orders become received when tracking shows the customer collected the parcel (FR-43). */
 export async function pollTracking() {
   const sent = await prisma.order.findMany({ where: { status: 'SENT', trackingNumber: { not: null } } });
-  for (const o of sent) {
-    const s = await post.status(o.trackingNumber!);
-    if (s === 'RECEIVED') {
-      await prisma.order.update({ where: { id: o.id }, data: { status: 'RECEIVED', receivedAt: new Date() } });
-      await log(prisma, 'ORDER', o.id, 'Отримано', 'SYSTEM', { details: 'за даними відстеження' });
+  for (const { id, trackingNumber } of sent) {
+    try {
+      if ((await post.status(trackingNumber!)) !== 'RECEIVED') continue;
+      await prisma.$transaction(async (tx) => {
+        await lockOrder(tx, id);
+        const o = await loadOrder(tx, { id });
+        if (o.status !== 'SENT' || o.trackingNumber !== trackingNumber) return;
+        await tx.order.update({ where: { id }, data: { status: 'RECEIVED', receivedAt: new Date() } });
+        await log(tx, 'ORDER', id, 'Отримано', 'SYSTEM', { details: 'за даними відстеження' });
+      });
+    } catch (e) {
+      console.error('tracking check failed for order', id, e);
     }
   }
 }
