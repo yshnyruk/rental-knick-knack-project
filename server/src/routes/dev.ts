@@ -7,7 +7,6 @@ import { encodeCallback } from '../integrations/payments/mockPlata.js';
 import { handlePaymentCallback } from '../services/payments.js';
 import { payments } from '../integrations/payments/index.js';
 import { runAllJobs } from '../jobs/scheduler.js';
-import { processDueRefunds } from '../services/refunds.js';
 
 /**
  * Development-only routes (not registered in production):
@@ -30,7 +29,6 @@ export async function devRoutes(app: FastifyInstance) {
       paymentInfo: { paymentMethod: 'pan' },
     });
     await handlePaymentCallback(await payments.parseCallback(cb.body, cb.signature));
-    void processDueRefunds();
     const after = await prisma.payment.findUniqueOrThrow({ where: { id: p.id } });
     return { status: after.status };
   });

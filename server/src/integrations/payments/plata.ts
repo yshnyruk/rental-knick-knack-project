@@ -79,12 +79,18 @@ export function createPlata(opts: { token: string; fetch?: typeof fetch }): Paym
 
     async refund(invoiceId, amount, reference) {
       try {
+        // monobank pays again for a repeated extRef (checked 2026-12-07 with a test token), so look before sending.
+        const { cancelList } = await request(`invoice/status?${new URLSearchParams({ invoiceId })}`);
+        const earlier = ((cancelList ?? []) as { extRef?: string; status?: string }[]).filter((c) => c.extRef === reference);
+        if (earlier.some((c) => c.status === 'success')) return { state: 'done' };
+        // Anything but a failure (processing, or a status we don't know) may still go through: don't send again.
+        if (earlier.some((c) => c.status !== 'failure')) return { state: 'pending' };
         const r = await request('invoice/cancel', { invoiceId, amount, extRef: reference });
-        // "processing" is an accepted refund request.
-        if (r.status === 'success' || r.status === 'processing') return { ok: true };
-        return { ok: false, error: String(r.status ?? 'refund declined') };
+        if (r.status === 'success') return { state: 'done' };
+        if (r.status === 'processing') return { state: 'pending' };
+        return { state: 'failed', error: String(r.status ?? 'refund declined') };
       } catch (e) {
-        return { ok: false, error: (e as Error).message };
+        return { state: 'failed', error: (e as Error).message };
       }
     },
   };

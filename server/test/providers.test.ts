@@ -78,17 +78,42 @@ describe('Plata adapter', () => {
     expect(f.calls.length).toBe(1);
   });
 
-  it('refunds by invoice, amount and our reference; reports declines and network errors', async () => {
-    const path = '/api/merchant/invoice/cancel';
-    for (const status of ['success', 'processing']) {
-      const f = fakeFetch({ [path]: { status } });
-      expect(await plata(f.fn).refund('inv1', 15000, 'r1')).toEqual({ ok: true });
-      expect(json(f.calls[0].init)).toEqual({ invoiceId: 'inv1', amount: 15000, extRef: 'r1' });
-    }
-    expect(await plata(fakeFetch({ [path]: { status: 'failure' } }).fn).refund('inv1', 100, 'r1')).toMatchObject({ ok: false });
-    expect(await plata(fakeFetch({ [path]: { errText: 'insufficient funds' } }, 400).fn).refund('inv1', 100, 'r1')).toMatchObject({ ok: false, error: expect.stringContaining('insufficient funds') });
-    const broken = (async () => { throw new Error('ECONNRESET'); }) as unknown as typeof fetch;
-    expect(await plata(broken).refund('inv1', 100, 'r1')).toEqual({ ok: false, error: 'ECONNRESET' });
+  describe('refund', () => {
+    const status = '/api/merchant/invoice/status';
+    const cancel = '/api/merchant/invoice/cancel';
+    const listed = (...states: string[]) => ({ ...invoice, cancelList: states.map((s) => ({ status: s, extRef: 'r1', amount: 100 })) });
+    const sends = (f: ReturnType<typeof fakeFetch>) => f.calls.filter((c) => c.url.pathname === cancel);
+    const refund = (f: typeof fetch) => plata(f).refund('inv1', 100, 'r1');
+
+    it('sends by invoice, amount and our reference when the invoice does not list it yet', async () => {
+      for (const [answer, state] of [['success', 'done'], ['processing', 'pending'], ['failure', 'failed']]) {
+        const f = fakeFetch({ [status]: { ...invoice, cancelList: [{ status: 'success', extRef: 'another' }] }, [cancel]: { status: answer } });
+        expect((await refund(f.fn)).state).toBe(state);
+        expect(sends(f).map((c) => json(c.init))).toEqual([{ invoiceId: 'inv1', amount: 100, extRef: 'r1' }]);
+      }
+    });
+
+    it('never sends a refund the invoice already lists as done or in progress', async () => {
+      for (const [states, state] of [[['success'], 'done'], [['processing'], 'pending'], [['failure', 'success'], 'done'], [['something-new'], 'pending']] as const) {
+        const f = fakeFetch({ [status]: listed(...states) });
+        expect((await refund(f.fn)).state).toBe(state);
+        expect(sends(f)).toEqual([]);
+      }
+    });
+
+    it('sends again after a listed failure', async () => {
+      const f = fakeFetch({ [status]: listed('failure'), [cancel]: { status: 'success' } });
+      expect((await refund(f.fn)).state).toBe('done');
+      expect(sends(f).length).toBe(1);
+    });
+
+    it('does not send when it cannot look the refund up, and reports errors as failed', async () => {
+      const down = fakeFetch({ [status]: { errText: 'busy' } }, 429);
+      expect(await refund(down.fn)).toMatchObject({ state: 'failed', error: expect.stringContaining('busy') });
+      expect(sends(down)).toEqual([]);
+      const broken = (async () => { throw new Error('ECONNRESET'); }) as unknown as typeof fetch;
+      expect(await refund(broken)).toEqual({ state: 'failed', error: 'ECONNRESET' });
+    });
   });
 
   it('asks for an invoice status and withdraws an unpaid invoice', async () => {

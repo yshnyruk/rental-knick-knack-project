@@ -7,7 +7,6 @@ import { cancelOrder, createOrder, quote } from '../services/orders.js';
 import { loadBooking, loadOrder } from '../services/changes.js';
 import { requestReturn, returnEligibility } from '../services/returns.js';
 import { checkoutInfo, handlePaymentCallback, startCheckout } from '../services/payments.js';
-import { processDueRefunds } from '../services/refunds.js';
 import { payments } from '../integrations/payments/index.js';
 import { savePhoto } from '../integrations/storage/local.js';
 import { slidingWindow } from '../lib/rateLimit.js';
@@ -23,7 +22,6 @@ function requireEmail<T extends { email?: string | null }>(c: T): T {
   return c;
 }
 const sessionCustomer = (req: FastifyRequest) => (req.session?.role === 'CUSTOMER' ? req.session.customerId : null);
-const kick = () => void processDueRefunds().catch(() => {});
 
 // Return-photo uploads: 20 per order per hour.
 const uploadsPerOrder = slidingWindow(20, 3600_000);
@@ -47,7 +45,6 @@ export async function customerRoutes(app: FastifyInstance) {
     const { lineIds } = z.object({ lineIds: z.union([z.literal('ALL'), z.array(z.string()).min(1)]) }).parse(req.body);
     const b = await loadBooking(prisma, { accessToken: token });
     const r = await cancelBookingLines(b.id, lineIds, { actor: 'CUSTOMER' });
-    kick();
     return r;
   });
 
@@ -120,7 +117,6 @@ export async function customerRoutes(app: FastifyInstance) {
     const { lines } = z.object({ lines: z.union([z.literal('ALL'), z.record(z.string(), z.number().int().min(0))]) }).parse(req.body);
     const o = await loadOrder(prisma, { accessToken: token });
     const r = await cancelOrder(o.id, lines, { actor: 'CUSTOMER' });
-    kick();
     return r;
   });
 
@@ -181,7 +177,6 @@ export async function customerRoutes(app: FastifyInstance) {
         throw badRequest('Invalid payment callback');
       }
       await handlePaymentCallback(result);
-      kick();
       return { ok: true };
     });
   });
