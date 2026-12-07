@@ -393,7 +393,7 @@ export function OrderPage() {
       {o.refunds.length > 0 && (
         <section className="pad sec stack" style={{ gap: 8 }}>
           {o.refunds.map((r, i) => (
-            <div key={i} className={`note ${r.status === 'DONE' ? 'note--ok' : ''}`}><Icon name="card" sm /><span>{r.status === 'DONE' ? `Повернули ${money(r.amount)} на картку` : r.manual ? `${money(r.amount)} повернемо особисто` : `Повертаємо ${money(r.amount)} — кошти надійдуть на картку протягом кількох днів`}</span></div>
+            <div key={i} className={`note ${r.status === 'DONE' || r.status === 'RETURNED_PERSONALLY' ? 'note--ok' : ''}`}><Icon name="card" sm /><span>{r.status === 'DONE' ? `Повернули ${money(r.amount)} на картку` : r.status === 'RETURNED_PERSONALLY' ? `Повернули ${money(r.amount)} особисто` : r.manual || r.status === 'FLAGGED' ? `${money(r.amount)} повернемо особисто` : `Повертаємо ${money(r.amount)} — кошти надійдуть на картку протягом кількох днів`}</span></div>
           ))}
         </section>
       )}

@@ -5,7 +5,7 @@ import { api, qs } from '../api/client';
 import { Icon } from '../components/Icon';
 import { Empty, ErrorState, Field, Loading, Sheet, TextInput, TopBar, useAction } from '../components/ui';
 import { METHOD_TEXT, ORDER_STATUS, type OrderView } from '../customer/OrderPages';
-import { POST_NAMES, dateTime, dayMonth, formatPhone, kg, kyivIso, money } from '../lib/format';
+import { POST_NAMES, dateTime, dayMonth, formatPhone, kg, kyivIso, money, ownerRefundStatus } from '../lib/format';
 import { History } from './BookingsPages';
 
 interface Row {
@@ -148,7 +148,7 @@ export function OwnerOrderPage() {
           {o.payments.map((p, i) => <div key={i} className="kv"><span>{p.kind === 'COD_PREPAYMENT' ? 'Передоплата онлайн' : 'Онлайн'}<br /><span className="n-meta">{p.method === 'APPLE_PAY' ? 'Apple Pay' : p.method === 'GOOGLE_PAY' ? 'Google Pay' : 'картка'} · {dateTime(p.paidAt)}{p.kept ? ' · залишено' : ''}</span></span><b>{money(p.amount)}</b></div>)}
           {o.paymentMethod === 'CASH_ON_DELIVERY' && <div className="kv"><span>Накладений платіж на пошті</span><b>{money(o.total - o.prepayment)}</b></div>}
           {o.paymentMethod === 'CASH_ON_PICKUP' && <div className="kv"><span>Отримати готівкою</span><b>{money(cashDue)}</b></div>}
-          {o.refunds.map((r, i) => <div key={i} className="kv"><span>Повернення<br /><span className="n-meta">{r.status === 'DONE' ? 'виконано' : r.status === 'FLAGGED' ? 'не вдалося' : 'в обробці'}</span></span><b>−{money(r.amount)}</b></div>)}
+          {o.refunds.map((r, i) => <div key={i} className="kv"><span>Повернення<br /><span className="n-meta">{ownerRefundStatus(r)}</span></span><b>−{money(r.amount)}</b></div>)}
         </div>
       </section>
 

@@ -7,7 +7,7 @@ import { Icon } from '../components/Icon';
 import { Calendar } from '../components/Calendar';
 import { Empty, ErrorState, Field, Loading, Radio, Sheet, TopBar, useAction } from '../components/ui';
 import { BOOKING_STATUS, type BookingView } from '../customer/BookingPages';
-import { addDays, dateTime, dayMonth, formatPhone, money, weekdayDayMonth, weekdayShort } from '../lib/format';
+import { addDays, dateTime, dayMonth, formatPhone, money, ownerRefundStatus, weekdayDayMonth, weekdayShort } from '../lib/format';
 
 interface Row {
   id: string;
@@ -282,7 +282,7 @@ export function OwnerBookingPage() {
         <section className="pad sec stack" style={{ gap: 8 }}>
           {b.refunds.map((r) => (
             <div key={r.id} className={`note ${r.status === 'FLAGGED' ? 'note--err' : r.manual && r.status === 'PENDING' ? 'note--warn' : 'note--ok'}`}>
-              <Icon name="card" sm /><span>Повернення {money(r.amount)} — {r.status === 'DONE' ? 'виконано' : r.status === 'FLAGGED' ? 'не вдалося, поверніть вручну' : r.status === 'RETURNED_PERSONALLY' ? 'повернено особисто' : r.manual ? 'поверніть особисто' : 'в обробці'}</span>
+              <Icon name="card" sm /><span>Повернення {money(r.amount)} — {ownerRefundStatus(r)}</span>
             </div>
           ))}
         </section>
