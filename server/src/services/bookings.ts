@@ -9,7 +9,7 @@ import { changeBooking, loadBooking, type FullBooking } from './changes.js';
 import { Outbox, T, bookingLink } from './messages.js';
 import { createRefund } from './refunds.js';
 import { getSettings } from './settings.js';
-import { upsertCustomer, type CustomerInput } from './customers.js';
+import { contactFor, contactOf, type CustomerInput } from './customers.js';
 
 export const HOLD_MINUTES = 20;
 
@@ -76,13 +76,13 @@ export async function createBooking(input: CreateBookingInput) {
     const unavailable = costumes.find((c) => c.status !== 'SHOWN');
     if (unavailable) throw conflict('costume_unavailable', `«${unavailable.name}» зараз недоступний для бронювання`);
 
-    const customer = await upsertCustomer(tx, input.customer, input.sessionCustomerId);
+    const contact = await contactFor(tx, input.customer, input.sessionCustomerId);
     const paid = input.source === 'OWNER' && input.ownerMarkedPaid;
     const fee = settings.bookingFee * ids.length;
 
     const booking = await tx.booking.create({
       data: {
-        customerId: customer.id,
+        ...contact,
         date: input.date,
         status: paid ? 'BOOKED' : 'AWAITING_PAYMENT',
         source: input.source,
@@ -130,9 +130,9 @@ function queueConfirmation(out: Outbox, b: FullBooking, s: Settings) {
   const rest = (b.price - b.bookingFee) * lines.length;
   out.customer(
     'MT-01',
-    b.customer,
+    contactOf(b),
     T.mt01({
-      name: b.customer.name,
+      name: b.contactName,
       costumes: names(lines),
       date: formatDayUk(b.date),
       pickupTime: s.pickupTime,
@@ -157,7 +157,7 @@ export async function confirmBookingPaid(tx: Tx, b: FullBooking, out: Outbox) {
     queueConfirmation(out, b, settings);
     out.owner(
       'MT-04',
-      T.mt04Booking({ costumes: names(activeLines(b)), date: formatDayUk(b.date), name: b.customer.name, phone: formatPhone(b.customer.phone) }),
+      T.mt04Booking({ costumes: names(activeLines(b)), date: formatDayUk(b.date), name: b.contactName, phone: formatPhone(b.contactPhone) }),
     );
   }
 }
@@ -232,7 +232,7 @@ export async function cancelBookingLines(bookingId: string, lineIds: string[] | 
     });
     // Every cancellation is confirmed (FR-59), except an unpaid website hold running out.
     if (b.status === 'BOOKED' || b.source === 'OWNER' || opts.actor !== 'SYSTEM') {
-      out.customer('MT-05', b.customer, T.mt05({ name: b.customer.name, what, refund: amount, link: bookingLink(b.accessToken) }));
+      out.customer('MT-05', contactOf(b), T.mt05({ name: b.contactName, what, refund: amount, link: bookingLink(b.accessToken) }));
     }
     return { refunded: amount, whole };
   });
@@ -297,7 +297,7 @@ export async function upcomingLinesFor(costumeId: string) {
       status: 'BOOKED',
       booking: { status: { in: ['BOOKED', 'AWAITING_PAYMENT'] }, date: { gte: todayIso() } },
     },
-    include: { booking: { include: { customer: true } } },
+    include: { booking: true },
     orderBy: { booking: { date: 'asc' } },
   });
 }
@@ -313,8 +313,8 @@ export async function takeOutOfRental(costumeId: string) {
     for (const l of lines) {
       out.customer(
         'MT-02',
-        l.booking.customer,
-        T.mt02({ name: l.booking.customer.name, costume: c.name, date: formatDayUk(l.booking.date), link: bookingLink(l.booking.accessToken) }),
+        contactOf(l.booking),
+        T.mt02({ name: l.booking.contactName, costume: c.name, date: formatDayUk(l.booking.date), link: bookingLink(l.booking.accessToken) }),
       );
       await log(tx, 'BOOKING', l.bookingId, `Костюм «${c.name}» знято з оренди`, 'OWNER', { details: 'надіслано MT-02' });
     }

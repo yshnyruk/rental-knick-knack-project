@@ -16,6 +16,7 @@ import { expireHolds, handlePaymentCallback, withdrawDeadInvoices } from '../src
 import { processDueRefunds } from '../src/services/refunds.js';
 import { ZONE } from '../src/lib/time.js';
 import { changeBooking } from '../src/services/changes.js';
+import { contactOf } from '../src/services/customers.js';
 import { payments } from '../src/integrations/payments/index.js';
 import type { CallbackResult } from '../src/integrations/payments/types.js';
 import { encodeCallback } from '../src/integrations/payments/mockPlata.js';
@@ -154,6 +155,58 @@ describe('costume booking', () => {
     expect((await messages('MT-04')).length).toBe(0);
     const b = await call('GET', `/admin/bookings/${r.body.id}`, undefined, cookie);
     expect(b.body.history[0].action).toBe('Створено');
+  });
+});
+
+describe('contact details belong to each booking (BR-31)', () => {
+  it('an owner-entered booking without an email messages nobody, even if the phone booked online before', async () => {
+    const [a, b] = await costumeIds();
+    await book(day(5), [a]); // website guest: phone 0671234567, email o@example.com
+    const cookie = await ownerCookie();
+    const r = await call('POST', '/admin/bookings', { date: day(6), costumeIds: [b], customer: { name: 'Олена', phone: '0671234567' }, markPaid: true }, cookie);
+    expect(r.body.status).toBe('BOOKED');
+    expect(await messages('MT-01')).toEqual([]);
+  });
+
+  const activity = async (cookie: string) => (await call('GET', '/me/activity', undefined, cookie)).body;
+  const bookedDays = async (cookie: string) => (await activity(cookie)).bookings.map((x: any) => x.date);
+
+  it('a later booking does not change the details of an earlier one', async () => {
+    const [a, b] = await costumeIds();
+    const first = await book(day(5), [a]);
+    await call('POST', '/bookings', { date: day(6), costumeIds: [b], customer: { name: 'Інше імʼя', phone: '0671234567', email: 'o@example.com' } });
+    expect((await call('GET', `/bookings/${first.token}`)).body.customer.name).toBe('Олена');
+  });
+
+  it('an account shows everything made with its email, before and after it exists', async () => {
+    const [a, b, c] = await costumeIds();
+    await pay((await book(day(5), [a])).paymentId); // before the first sign-in
+    const cookie = await customerCookie('O@example.com');
+    expect((await call('GET', '/me', undefined, cookie)).body.customer).toEqual({ name: 'Олена', phone: '+380671234567', email: 'o@example.com' });
+
+    await pay((await book(day(6), [b])).paymentId); // later, while signed out
+    const owner = await ownerCookie();
+    await call('POST', '/admin/bookings', { date: day(7), costumeIds: [c], customer: { name: 'Олена', phone: '0671234567', email: 'o@example.com' }, markPaid: true }, owner);
+    expect(await bookedDays(cookie)).toEqual([day(7), day(6), day(5)]);
+  });
+
+  it('a phone claims nothing, and a signed-in customer books with their own email', async () => {
+    const [a, b] = await costumeIds();
+    await pay((await book(day(5), [a])).paymentId); // phone 0671234567, email o@example.com
+    const stranger = await customerCookie('stranger@example.com');
+    const r = await call('POST', '/bookings', { date: day(6), costumeIds: [b], customer: { name: 'Чужий', phone: '0671234567', email: 'o@example.com' } }, stranger);
+    await pay(r.body.paymentId);
+    expect(await bookedDays(stranger)).toEqual([day(6)]);
+    expect(await bookedDays(await customerCookie('o@example.com'))).toEqual([day(5)]);
+  });
+
+  it('editing the profile changes only what new forms start with', async () => {
+    const [a] = await costumeIds();
+    const { token } = await book(day(5), [a]);
+    const cookie = await customerCookie('o@example.com');
+    const put = await call('PUT', '/me', { name: 'Олена К.', phone: '0509998877' }, cookie);
+    expect(put.body).toEqual({ name: 'Олена К.', phone: '+380509998877', email: 'o@example.com' });
+    expect((await call('GET', `/bookings/${token}`)).body.customer).toMatchObject({ name: 'Олена', phone: '+380671234567' });
   });
 });
 
@@ -321,7 +374,7 @@ describe('access', () => {
   });
 
   it('an older customer session for the owner email becomes the owner session', async () => {
-    const c = await prisma.customer.create({ data: { name: 'Власниця', email: config.ownerEmail, hasAccount: true } });
+    const c = await prisma.customer.create({ data: { name: 'Власниця', email: config.ownerEmail } });
     await prisma.session.create({ data: { id: sha256('old-token'), role: 'CUSTOMER', customerId: c.id, expiresAt: new Date(Date.now() + 86400_000) } });
     const cookie = 'nazva_session=old-token';
     expect((await call('GET', '/me', undefined, cookie)).body.role).toBe('OWNER');
@@ -399,53 +452,6 @@ describe('access', () => {
     expect((await upload(`/orders/${o.body.token}/return-photos`, png, 'photo.jpg')).json().path).toMatch(/\.png$/);
     for (let i = 3; i < 20; i++) await upload(`/orders/${o.body.token}/return-photos`);
     expect((await upload(`/orders/${o.body.token}/return-photos`)).statusCode).toBe(429);
-  });
-
-  it('signing in claims guest bookings made with that email; a phone alone claims nothing', async () => {
-    const [a, b] = await costumeIds();
-    await book(day(5), [a]); // guest, phone 0671234567, email o@example.com
-    const guest = await prisma.customer.findFirstOrThrow({ where: { phone: '+380671234567' } });
-
-    // Someone else signs in and books with the same phone: they get their own record, not the guest's bookings
-    const other = await customerCookie('stranger@example.com');
-    const ob = await call('POST', '/bookings', { date: day(6), costumeIds: [b], customer: { name: 'Чужий', phone: '0671234567', email: 'ignored@example.com' } }, other);
-    expect(ob.status).toBe(200);
-    const strangerAcc = await prisma.customer.findFirstOrThrow({ where: { email: 'stranger@example.com' } });
-    expect(strangerAcc.id).not.toBe(guest.id);
-    expect(strangerAcc.phone).toBe('+380671234567'); // phone comes from the form
-    expect(await prisma.customer.count({ where: { email: 'ignored@example.com' } })).toBe(0); // the account's email stays
-    expect((await prisma.booking.findFirstOrThrow({ where: { date: day(6) } })).customerId).toBe(strangerAcc.id);
-
-    // A later guest booking with that phone still goes to the guest record, never into the account
-    await book(day(7), [a]);
-    expect((await prisma.booking.findFirstOrThrow({ where: { date: day(7) } })).customerId).toBe(guest.id);
-
-    // The person who owns o@example.com signs in: their guest record becomes the account
-    const owner = await customerCookie('O@example.com');
-    const me = await call('GET', '/me', undefined, owner);
-    expect(me.body.customer).toMatchObject({ name: 'Олена', phone: '+380671234567', email: 'o@example.com' });
-    expect((await prisma.customer.findUniqueOrThrow({ where: { id: guest.id } })).hasAccount).toBe(true);
-
-    // Profile: name and phone editable, the email stays
-    const put = await call('PUT', '/me', { name: 'Олена К.', phone: '0509998877' }, owner);
-    expect(put.body).toEqual({ name: 'Олена К.', phone: '+380509998877', email: 'o@example.com' });
-  });
-
-  it("a guest booking with someone's phone and another email can't take over their bookings", async () => {
-    const [a, b] = await costumeIds();
-    await pay((await book(day(5), [a])).paymentId); // victim: phone 0671234567, email o@example.com
-    const victim = await prisma.customer.findFirstOrThrow({ where: { email: 'o@example.com' } });
-
-    // Attacker books as a guest with the victim's phone and their own email, then signs in
-    const r = await call('POST', '/bookings', { date: day(6), costumeIds: [b], customer: { name: 'Чужий', phone: '0671234567', email: 'evil@example.com' } });
-    expect(r.status).toBe(200);
-    expect((await prisma.customer.findUniqueOrThrow({ where: { id: victim.id } })).email).toBe('o@example.com');
-    const evil = await customerCookie('evil@example.com');
-    const act = await call('GET', '/me/activity', undefined, evil);
-    expect(act.body.bookings).toEqual([]); // the victim's paid booking is not theirs
-    const evilAcc = await prisma.customer.findFirstOrThrow({ where: { email: 'evil@example.com' } });
-    expect(evilAcc.id).not.toBe(victim.id);
-    expect((await prisma.customer.findUniqueOrThrow({ where: { id: victim.id } })).hasAccount).toBe(false);
   });
 
   it('caps sign-in guesses per client address across many emails', async () => {
@@ -967,7 +973,7 @@ describe('changing a booking or order', () => {
     const cancelQuietly = (fail: boolean) =>
       changeBooking(id, async (b, tx, out) => {
         await tx.booking.update({ where: { id: b.id }, data: { status: 'CANCELED' } });
-        out.customer('MT-05', b.customer, 'test');
+        out.customer('MT-05', contactOf(b), 'test');
         expect((await messages('MT-05')).length).toBe(0);
         if (fail) throw new Error('rolled back');
       });

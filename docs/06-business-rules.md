@@ -36,7 +36,7 @@ Applies to: BP → [05-business-processes.md](05-business-processes.md), E → [
 | BR-28 | During online payment, items are held for 20 minutes; unpaid bookings or orders are then canceled. | BP-08 | Owner |
 | BR-29 | A payment arriving after cancellation is fully refunded and the owner is notified. | BP-08 | Owner |
 | BR-30 | A failed refund is retried up to three more times, an hour apart, then flagged for the owner. | BP-08 | PM suggestion, accepted by owner |
-| BR-31 | Customers give their name, phone number and email address. The owner may enter a booking without an email; that customer gets no messages. | E-07 | Owner; changed with the owner, 2026-12-03 (email became required when messages went email-only) |
+| BR-31 | Customers give their name, phone number and email address. The owner may enter a booking without an email; that customer gets no messages. These details are kept on each booking and order as given. | E-07 | Owner; changed with the owner, 2026-12-03 (email became required when messages went email-only) and 2026-12-08 (kept per booking and order) |
 | BR-32 | Until pickup, customers can cancel whole bookings or single costumes, and swap a costume for one free the same day; after pickup, neither is possible. | BP-02, BP-06 | Owner; PM suggestion, accepted by owner |
 | BR-33 | Customers can cancel whole knick-knack orders or single items: pickup orders until collected, post orders until sent. | BP-06 | Owner; PM suggestion, accepted by owner |
 | BR-34 | Partial cancellations follow the same rules per costume or item; canceled online-paid knick-knacks are refunded in full. | BP-06 | PM suggestion, accepted by owner |

@@ -21,7 +21,7 @@ import { changeOrder, loadOrder, type FullOrder } from './changes.js';
 import { Outbox, T, orderLink } from './messages.js';
 import { createRefund } from './refunds.js';
 import { getSettings } from './settings.js';
-import { upsertCustomer, type CustomerInput } from './customers.js';
+import { contactFor, contactOf, type CustomerInput } from './customers.js';
 import { reserve, restock, writeOff } from './stock.js';
 import { HOLD_MINUTES } from './bookings.js';
 
@@ -104,19 +104,19 @@ export async function createOrder(input: CreateOrderInput) {
     const q = await quote(tx, input);
     // Stock goes down when ordered (BR-10)
     for (const l of q.lines) await reserve(tx, l.item, l.quantity);
-    const customer = await upsertCustomer(tx, input.customer, input.sessionCustomerId);
+    const contact = await contactFor(tx, input.customer, input.sessionCustomerId);
     const due = amountDueOnline(input.paymentMethod, q.itemsTotal, q.deliveryCharge);
     const placedNow = due === 0;
     const order = await tx.order.create({
       data: {
-        customerId: customer.id,
+        ...contact,
         status: placedNow ? 'PLACED' : 'AWAITING_PAYMENT',
         fulfilment: input.fulfilment,
         postService: input.fulfilment === 'POST' ? input.postService : null,
         city: input.city?.trim() || null,
         branch: input.branch?.trim() || null,
-        recipientName: input.recipientName?.trim() || customer.name,
-        recipientPhone: input.recipientPhone?.trim() || customer.phone,
+        recipientName: input.recipientName?.trim() || contact.contactName,
+        recipientPhone: input.recipientPhone?.trim() || contact.contactPhone,
         deliveryCharge: q.deliveryCharge,
         paymentMethod: input.paymentMethod,
         prepayment: input.paymentMethod === 'CASH_ON_DELIVERY' ? q.codPrepayment : 0,
@@ -156,9 +156,9 @@ async function queuePlaced(tx: Tx, o: FullOrder, out: Outbox) {
   const settings = await getSettings(tx);
   out.customer(
     'MT-03',
-    o.customer,
+    contactOf(o),
     T.mt03({
-      name: o.customer.name,
+      name: o.contactName,
       number: o.number,
       items: itemsText(o.lines),
       total: orderTotal(o),
@@ -174,8 +174,8 @@ async function queuePlaced(tx: Tx, o: FullOrder, out: Outbox) {
       number: o.number,
       items: itemsText(o.lines),
       mode: o.fulfilment === 'PICKUP' ? 'самовивіз' : 'доставка',
-      name: o.customer.name,
-      phone: formatPhone(o.customer.phone),
+      name: o.contactName,
+      phone: formatPhone(o.contactPhone),
     }),
   );
 }
@@ -269,7 +269,7 @@ export async function cancelOrder(orderId: string, cancel: Record<string, number
       ].join('; '),
     });
     if (!unpaid || opts.actor !== 'SYSTEM') {
-      out.customer('MT-05', o.customer, T.mt05({ name: o.customer.name, what, refund: outcome.refund, link: orderLink(o.accessToken) }));
+      out.customer('MT-05', contactOf(o), T.mt05({ name: o.contactName, what, refund: outcome.refund, link: orderLink(o.accessToken) }));
     }
     return { refunded: outcome.refund, whole: outcome.wholeOrder };
   });

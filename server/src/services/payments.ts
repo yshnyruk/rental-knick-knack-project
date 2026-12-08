@@ -139,7 +139,6 @@ export async function handlePaymentCallback(r: CallbackResult) {
     }
 
     // Late payment: the hold ran out — refund in full and tell the owner (BR-29, MT-07).
-    const { customer } = target;
     const what = p.booking ? `бронювання на ${formatDayUk(p.booking.date)}` : `замовлення №${p.order!.number}`;
     await createRefund(tx, {
       amount: p.amount,
@@ -149,7 +148,7 @@ export async function handlePaymentCallback(r: CallbackResult) {
       bookingId: p.bookingId ?? undefined,
       orderId: p.orderId ?? undefined,
     });
-    out.owner('MT-07', T.mt07({ amount: p.amount, name: customer.name, phone: formatPhone(customer.phone), what }));
+    out.owner('MT-07', T.mt07({ amount: p.amount, name: target.contactName, phone: formatPhone(target.contactPhone), what }));
     if (p.bookingId) await log(tx, 'BOOKING', p.bookingId, 'Оплата надійшла після скасування — повернуто', 'SYSTEM');
     if (p.orderId) await log(tx, 'ORDER', p.orderId, 'Оплата надійшла після скасування — повернуто', 'SYSTEM');
   };

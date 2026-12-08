@@ -3,7 +3,7 @@ import { prisma } from '../db.js';
 import { config } from '../config.js';
 import { AppError, badRequest } from '../lib/errors.js';
 import { otpCode, randomToken, safeEqual, sha256 } from '../lib/crypto.js';
-import { normalizeEmail } from './customers.js';
+import { accountFor, normalizeEmail } from './customers.js';
 import { sendNow, T } from './messages.js';
 
 /**
@@ -87,18 +87,6 @@ export async function verifyCode(rawEmail: string, code: string, as: 'customer' 
   return { token, role };
 }
 
-/**
- * The account for a verified email: the existing one, else the latest guest record that gave this
- * email (their bookings then show under "Мої"), else a new record that gets its phone at the first booking.
- */
-async function accountFor(email: string) {
-  const account = await prisma.customer.findFirst({ where: { email, hasAccount: true }, orderBy: { createdAt: 'asc' } });
-  if (account) return account;
-  const guest = await prisma.customer.findFirst({ where: { email, hasAccount: false }, orderBy: { createdAt: 'desc' } });
-  if (guest) return prisma.customer.update({ where: { id: guest.id }, data: { hasAccount: true } });
-  return prisma.customer.create({ data: { email, name: '', hasAccount: true } });
-}
-
 export async function sessionFromToken(token: string | undefined): Promise<Session | null> {
   if (!token) return null;
   const s = await prisma.session.findUnique({ where: { id: sha256(token) } });
@@ -107,7 +95,7 @@ export async function sessionFromToken(token: string | undefined): Promise<Sessi
   // or before OWNER_EMAIL was set to this address) becomes the owner session.
   if (s.role === 'CUSTOMER' && s.customerId) {
     const c = await prisma.customer.findUnique({ where: { id: s.customerId }, select: { email: true } });
-    if (c?.email && normalizeEmail(c.email) === config.ownerEmail) {
+    if (c?.email === config.ownerEmail) {
       return prisma.session.update({ where: { id: s.id }, data: { role: 'OWNER', customerId: null } });
     }
   }

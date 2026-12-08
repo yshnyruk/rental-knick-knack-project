@@ -1,9 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { prisma } from '../db.js';
 import { config } from '../config.js';
 import { requestCode, signOut, verifyCode, SESSION_DAYS } from '../services/auth.js';
-import { validateCustomer } from '../services/customers.js';
+import { profileOf, updateProfile } from '../services/customers.js';
 import { requireCustomer, SESSION_COOKIE } from '../app.js';
 import { AppError } from '../lib/errors.js';
 import { slidingWindow } from '../lib/rateLimit.js';
@@ -48,16 +47,11 @@ export async function authRoutes(app: FastifyInstance) {
     const s = req.session;
     if (!s) return { role: null };
     if (s.role === 'OWNER') return { role: 'OWNER' };
-    const c = await prisma.customer.findUnique({ where: { id: s.customerId! } });
-    return { role: 'CUSTOMER', customer: c && { name: c.name, phone: c.phone, email: c.email } };
+    return { role: 'CUSTOMER', customer: await profileOf(s.customerId!) };
   });
 
-  // The email is the sign-in address and stays as is; name and phone are editable.
   app.put('/me', { preHandler: requireCustomer }, async (req) => {
     const b = z.object({ name: z.string(), phone: z.string() }).parse(req.body);
-    const me = await prisma.customer.findUniqueOrThrow({ where: { id: req.session!.customerId! } });
-    const v = validateCustomer({ name: b.name, phone: b.phone, email: me.email });
-    const c = await prisma.customer.update({ where: { id: me.id }, data: { name: v.name, phone: v.phone } });
-    return { name: c.name, phone: c.phone, email: c.email };
+    return updateProfile(req.session!.customerId!, b);
   });
 }
