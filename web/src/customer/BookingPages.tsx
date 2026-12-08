@@ -146,7 +146,7 @@ export function BookingConfirmedPage() {
       <section className="pad sec stack">
         <div className="info"><Icon name="clock" /><span>Забрати {dayMonth(b.date)} після {b.pickupTime}{b.plannedPickupSlot && <span className="n-meta"> · ви плануєте {b.plannedPickupSlot}</span>}<br />Повернути {dayMonth(addDays(b.date, 1))} до {b.returnTime}{b.plannedReturnSlot && <span className="n-meta"> · ви плануєте {b.plannedReturnSlot}</span>}</span></div>
         <div className="info"><Icon name="pin" /><span>{b.pickupAddress}<br /><span className="n-meta">Примірка — під час отримання</span></span></div>
-        {b.customer.email && <div className="info"><Icon name="chat" /><span>Підтвердження надіслано на {b.customer.email}</span></div>}
+        {b.sentTo && <div className="info"><Icon name="chat" /><span>Підтвердження надіслано на {b.sentTo}</span></div>}
       </section>
       <section className="pad sec stack">
         <Link className="n-btn n-btn--primary n-btn--block" to={`/b/${token}`}>Деталі бронювання</Link>

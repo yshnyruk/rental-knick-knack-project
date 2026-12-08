@@ -238,7 +238,7 @@ export function OrderConfirmedPage() {
         ) : (
           <div className="info"><Icon name="pin" /><span>{shop.data?.pickupAddress}<br /><span className="n-meta">Забрати до {o.pickupDeadline ? dayMonth(kyivIso(o.pickupDeadline)) : '—'} включно</span></span></div>
         )}
-        {o.customer.email && <div className="info"><Icon name="chat" /><span>Підтвердження надіслано на {o.customer.email}</span></div>}
+        {o.sentTo && <div className="info"><Icon name="chat" /><span>Підтвердження надіслано на {o.sentTo}</span></div>}
       </section>
       <section className="pad sec stack">
         <Link className="n-btn n-btn--primary n-btn--block" to={`/o/${token}`}>Переглянути замовлення</Link>

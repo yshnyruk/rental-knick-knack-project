@@ -143,7 +143,7 @@ export async function adminRoutes(app: FastifyInstance) {
       historyOf(prisma, 'BOOKING', id),
       prisma.refund.findMany({ where: { bookingId: id }, orderBy: { createdAt: 'asc' } }),
     ]);
-    return { ...view, id: b.id, history, refunds } satisfies OwnerBooking<Date>;
+    return { ...view, customer: contactOf(b), id: b.id, history, refunds } satisfies OwnerBooking<Date>;
   });
 
   app.post('/bookings/:id/picked-up', async (req) => {
@@ -234,7 +234,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const o = await loadOrder(prisma, { id });
     const [view, history] = await Promise.all([orderView(o), historyOf(prisma, 'ORDER', id)]);
     const payments = await prisma.payment.findMany({ where: { orderId: id, status: 'PAID' } });
-    return { ...view, id: o.id, history, payments: payments.map((p) => ({ kind: p.kind, amount: p.amount, method: p.method, kept: p.kept, paidAt: p.paidAt })) } satisfies OwnerOrder<Date>;
+    return { ...view, customer: contactOf(o), recipientName: o.recipientName, recipientPhone: o.recipientPhone, id: o.id, history, payments: payments.map((p) => ({ kind: p.kind, amount: p.amount, method: p.method, kept: p.kept, paidAt: p.paidAt })) } satisfies OwnerOrder<Date>;
   });
 
   app.post('/orders/:id/collected', async (req) => {

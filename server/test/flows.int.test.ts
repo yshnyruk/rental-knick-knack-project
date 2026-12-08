@@ -175,7 +175,7 @@ describe('contact details belong to each booking (BR-31)', () => {
     const [a, b] = await costumeIds();
     const first = await book(day(5), [a]);
     await call('POST', '/bookings', { date: day(6), costumeIds: [b], customer: { name: 'Інше імʼя', phone: '0671234567', email: 'o@example.com' } });
-    expect((await call('GET', `/bookings/${first.token}`)).body.customer.name).toBe('Олена');
+    expect((await prisma.booking.findUniqueOrThrow({ where: { accessToken: first.token } })).contactName).toBe('Олена');
   });
 
   it('an account shows everything made with its email, before and after it exists', async () => {
@@ -206,7 +206,45 @@ describe('contact details belong to each booking (BR-31)', () => {
     const cookie = await customerCookie('o@example.com');
     const put = await call('PUT', '/me', { name: 'Олена К.', phone: '0509998877' }, cookie);
     expect(put.body).toEqual({ name: 'Олена К.', phone: '+380509998877', email: 'o@example.com' });
-    expect((await call('GET', `/bookings/${token}`)).body.customer).toMatchObject({ name: 'Олена', phone: '+380671234567' });
+    expect(await prisma.booking.findUniqueOrThrow({ where: { accessToken: token } })).toMatchObject({ contactName: 'Олена', contactPhone: '+380671234567' });
+  });
+});
+
+describe('guest links', () => {
+  it('show no name or phone and only a masked email, while the owner sees them all', async () => {
+    const [a] = await costumeIds();
+    const booking = await book(day(5), [a]);
+    const item = (await prisma.item.findFirstOrThrow({ where: { stock: { gt: 0 } } })).id;
+    const order = await call('POST', '/orders', {
+      lines: [{ itemId: item, quantity: 1 }], fulfilment: 'POST', postService: 'NOVA_POST', paymentMethod: 'ONLINE', city: 'Львів', branch: '№1',
+      recipientName: 'Отримувач', recipientPhone: '0509998877', customer: { name: 'Олена', phone: '0671234567', email: 'olena@example.com' },
+    });
+    for (const url of [`/bookings/${booking.token}`, `/orders/${order.body.token}`, `/orders/${order.body.token}/return`]) {
+      const r = await call('GET', url);
+      expect(r.status).toBe(200);
+      expect(r.headers['cache-control']).toBe('no-store');
+      expect(JSON.stringify(r.body)).not.toMatch(/Олена|Отримувач|671234567|509998877|olena@|"o@/);
+    }
+    expect((await call('GET', `/orders/${order.body.token}`)).body.sentTo).toBe('o•••@example.com');
+
+    const cookie = await ownerCookie();
+    const { id } = await prisma.order.findUniqueOrThrow({ where: { accessToken: order.body.token } });
+    const owned = (await call('GET', `/admin/orders/${id}`, undefined, cookie)).body;
+    expect(owned).toMatchObject({ customer: { name: 'Олена', email: 'olena@example.com' }, recipientName: 'Отримувач' });
+  });
+
+  it('stay out of the logs', async () => {
+    const lines: string[] = [];
+    const logged = await buildApp({ logTo: { write: (line) => void lines.push(line) } });
+    const [a] = await costumeIds();
+    const { token, paymentId } = await book(day(5), [a]);
+    for (const url of [`/api/bookings/${token}`, `/api/payments/${paymentId}?sync=1`, `/api/bookings/${token}/no-such-page`]) {
+      await logged.inject({ method: 'GET', url });
+    }
+    await logged.close();
+    expect(lines.join('')).toContain('/api/bookings/…');
+    expect(lines.join('')).not.toContain(token);
+    expect(lines.join('')).not.toContain(paymentId);
   });
 });
 

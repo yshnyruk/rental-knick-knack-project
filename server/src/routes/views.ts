@@ -1,12 +1,16 @@
 import { prisma } from '../db.js';
 import { isBeforeDayStart } from '../lib/time.js';
-import { contactOf } from '../services/customers.js';
+import { maskEmail } from '../lib/privacy.js';
 import { activeLines } from '../services/bookings.js';
 import type { FullBooking, FullOrder } from '../services/changes.js';
 import { returnEligibility, returnWindowEnd } from '../services/returns.js';
 import { itemsTotal, orderTotal, returnRefund } from '../domain/orderMoney.js';
 import { getSettings } from '../services/settings.js';
 import type { BookingView, OrderView } from '../../../shared/wire.js';
+
+// These two answer the guest link, so they carry no name or phone, and only a masked email.
+// The owner's screens add the contact details themselves (admin.ts).
+const sentTo = (r: { contactEmail: string | null }) => r.contactEmail && maskEmail(r.contactEmail);
 
 /** C-08 */
 export async function bookingView(b: FullBooking): Promise<BookingView<Date>> {
@@ -21,7 +25,7 @@ export async function bookingView(b: FullBooking): Promise<BookingView<Date>> {
     date: b.date,
     status: b.status,
     source: b.source,
-    customer: contactOf(b),
+    sentTo: sentTo(b),
     price: b.price,
     bookingFee: b.bookingFee,
     deposit: b.deposit,
@@ -69,9 +73,7 @@ export async function orderView(o: FullOrder): Promise<OrderView<Date>> {
     postService: o.postService,
     city: o.city,
     branch: o.branch,
-    recipientName: o.recipientName,
-    recipientPhone: o.recipientPhone,
-    customer: contactOf(o),
+    sentTo: sentTo(o),
     paymentMethod: o.paymentMethod,
     itemsTotal: itemsTotal(o.lines),
     deliveryCharge: o.deliveryCharge,
