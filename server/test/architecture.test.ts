@@ -26,6 +26,11 @@ const RULES: { rule: string; pattern: RegExp; only: string[] }[] = [
     only: ['services/customers.ts'],
   },
   {
+    rule: 'Sessions are started, changed and ended by services/sessions.ts',
+    pattern: /\.session\.(create|createMany|update|updateMany|upsert|delete|deleteMany)\(/,
+    only: ['services/sessions.ts'],
+  },
+  {
     rule: 'Refunds are recorded with createRefund and sent only by the refund job',
     pattern: /payments\.refund\(|\.refund\.(create|createMany|upsert)\(/,
     only: ['services/refunds.ts'],

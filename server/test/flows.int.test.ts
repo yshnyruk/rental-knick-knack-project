@@ -16,11 +16,11 @@ import { expireHolds, handlePaymentCallback, withdrawDeadInvoices } from '../src
 import { processDueRefunds } from '../src/services/refunds.js';
 import { ZONE } from '../src/lib/time.js';
 import { changeBooking } from '../src/services/changes.js';
+import { purgeSignIns } from '../src/services/sessions.js';
 import { contactOf } from '../src/services/customers.js';
 import { payments } from '../src/integrations/payments/index.js';
 import type { CallbackResult } from '../src/integrations/payments/types.js';
 import { encodeCallback } from '../src/integrations/payments/mockPlata.js';
-import { sha256 } from '../src/lib/crypto.js';
 
 let app: FastifyInstance;
 const day = (plus: number) => DateTime.now().setZone(ZONE).plus({ days: plus }).toISODate()!;
@@ -425,6 +425,16 @@ describe('knick-knack orders', () => {
   });
 });
 
+async function withOwnerEmail(email: string, run: () => Promise<void>) {
+  const before = config.ownerEmail;
+  config.ownerEmail = email;
+  try {
+    await run();
+  } finally {
+    config.ownerEmail = before;
+  }
+}
+
 async function customerCookie(email: string) {
   const code = await call('POST', '/auth/code', { email, as: 'customer' });
   expect(code.status).toBe(200);
@@ -453,12 +463,66 @@ describe('access', () => {
     expect((await call('GET', '/admin/today', undefined, cookie)).status).toBe(200);
   });
 
-  it('an older customer session for the owner email becomes the owner session', async () => {
-    const c = await prisma.customer.create({ data: { name: 'Власниця', email: config.ownerEmail } });
-    await prisma.session.create({ data: { id: sha256('old-token'), role: 'CUSTOMER', customerId: c.id, expiresAt: new Date(Date.now() + 86400_000) } });
-    const cookie = 'nazva_session=old-token';
-    expect((await call('GET', '/me', undefined, cookie)).body.role).toBe('OWNER');
-    expect((await call('GET', '/admin/today', undefined, cookie)).status).toBe(200);
+  it('a customer session becomes the owner session when its address is made OWNER_EMAIL', async () => {
+    const cookie = await customerCookie('boss@example.com');
+    await withOwnerEmail('boss@example.com', async () => {
+      expect((await call('GET', '/me', undefined, cookie)).body.role).toBe('OWNER');
+      expect((await call('GET', '/admin/today', undefined, cookie)).status).toBe(200);
+    });
+  });
+
+  it('changing OWNER_EMAIL ends the old owner sessions', async () => {
+    const cookie = await ownerCookie();
+    await withOwnerEmail('new-owner@example.com', async () => {
+      expect((await call('GET', '/admin/today', undefined, cookie)).status).toBe(401);
+    });
+  });
+
+  const daysAgo = (n: number) => new Date(Date.now() - n * 864e5);
+
+  it('ends an owner session left unused for 14 days, but not a customer one', async () => {
+    const owner = await ownerCookie();
+    const customer = await customerCookie('o@example.com');
+    await prisma.session.updateMany({ data: { lastUsedAt: daysAgo(13) } });
+    expect((await call('GET', '/admin/today', undefined, owner)).status).toBe(200);
+    await prisma.session.updateMany({ data: { lastUsedAt: daysAgo(15) } });
+    expect((await call('GET', '/admin/today', undefined, owner)).status).toBe(401);
+    expect((await call('GET', '/me', undefined, customer)).body.role).toBe('CUSTOMER');
+  });
+
+  it('signs the owner out everywhere at once, leaving customers signed in', async () => {
+    const phone = await ownerCookie();
+    await prisma.otpCode.updateMany({ data: { createdAt: new Date(Date.now() - 60_000) } }); // past the resend wait
+    const laptop = await ownerCookie();
+    const customer = await customerCookie('o@example.com');
+    expect((await call('POST', '/admin/sign-out-everywhere', undefined, laptop)).status).toBe(200);
+    for (const cookie of [phone, laptop]) expect((await call('GET', '/admin/today', undefined, cookie)).status).toBe(401);
+    expect((await call('GET', '/me', undefined, customer)).body.role).toBe('CUSTOMER');
+  });
+
+  it('accepts only the newest code', async () => {
+    const email = 'twice@example.com';
+    const older = (await call('POST', '/auth/code', { email })).body.devCode;
+    await prisma.otpCode.updateMany({ data: { createdAt: new Date(Date.now() - 60_000) } });
+    const newer = (await call('POST', '/auth/code', { email })).body.devCode;
+    expect((await call('POST', '/auth/verify', { email, code: newer })).status).toBe(200);
+    expect((await call('POST', '/auth/verify', { email, code: older })).status).toBe(400);
+  });
+
+  it('sends one code when several are asked for at once', async () => {
+    const asked = await Promise.all(Array.from({ length: 5 }, () => call('POST', '/auth/code', { email: 'burst@example.com' })));
+    expect(asked.map((r) => r.status).sort()).toEqual([200, 429, 429, 429, 429]);
+  });
+
+  it('purges sessions and codes that can no longer be used', async () => {
+    await ownerCookie();
+    await customerCookie('o@example.com');
+    await purgeSignIns();
+    expect([await prisma.session.count(), await prisma.otpCode.count()]).toEqual([2, 2]);
+    await prisma.session.updateMany({ data: { expiresAt: daysAgo(1) } });
+    await prisma.otpCode.updateMany({ data: { createdAt: daysAgo(2) } });
+    await purgeSignIns();
+    expect([await prisma.session.count(), await prisma.otpCode.count()]).toEqual([0, 0]);
   });
 
   it('sends the sign-in code by email only, case-insensitively', async () => {

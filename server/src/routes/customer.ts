@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { prisma } from '../db.js';
 import { badRequest, conflict, forbidden } from '../lib/errors.js';
@@ -13,7 +13,7 @@ import { savePhoto } from '../integrations/storage/local.js';
 import { costumeOut } from './serialize.js';
 import { bookingView, orderView } from './views.js';
 import { activeQty, orderTotal } from '../domain/orderMoney.js';
-import { requireCustomer } from '../app.js';
+import { accountOf, requireCustomer } from './session.js';
 import type { Activity } from '../../../shared/wire.js';
 
 const customerSchema = z.object({ name: z.string(), phone: z.string(), email: z.string().nullish() });
@@ -23,14 +23,13 @@ function requireEmail<T extends { email?: string | null }>(c: T): T {
   if (!c.email?.trim()) throw badRequest('Введіть email — на нього надішлемо посилання', { field: 'email' });
   return c;
 }
-const sessionCustomer = (req: FastifyRequest) => (req.session?.role === 'CUSTOMER' ? req.session.customerId : null);
 
 export async function customerRoutes(app: FastifyInstance) {
   // ---------- bookings ----------
   app.post('/bookings', { config: { guard: 'checkout' } }, async (req) => {
     const b = z.object({ date: z.string(), costumeIds: z.array(z.string()).min(1).max(20), customer: customerSchema }).parse(req.body);
     requireEmail(b.customer);
-    const r = await createBooking({ ...b, sessionCustomerId: sessionCustomer(req), source: 'WEBSITE' });
+    const r = await createBooking({ ...b, sessionCustomerId: accountOf(req), source: 'WEBSITE' });
     return { token: r.booking.accessToken, paymentId: r.paymentId };
   });
 
@@ -102,7 +101,7 @@ export async function customerRoutes(app: FastifyInstance) {
       })
       .parse(req.body);
     requireEmail(b.customer);
-    const r = await createOrder({ ...b, sessionCustomerId: sessionCustomer(req) });
+    const r = await createOrder({ ...b, sessionCustomerId: accountOf(req) });
     return { token: r.order.accessToken, paymentId: r.paymentId, number: r.order.number };
   });
 
@@ -181,7 +180,7 @@ export async function customerRoutes(app: FastifyInstance) {
 
   // ---------- account (C-19, C-20) ----------
   app.get('/me/activity', { preHandler: requireCustomer }, async (req): Promise<Activity<Date>> => {
-    const mine = await ownedBy(req.session!.customerId!);
+    const mine = await ownedBy(accountOf(req)!);
     const [bookings, orders] = await Promise.all([
       prisma.booking.findMany({
         where: { ...mine, status: { not: 'AWAITING_PAYMENT' } },

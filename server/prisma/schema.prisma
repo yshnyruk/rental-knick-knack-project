@@ -34,18 +34,15 @@ model OtpCode {
   @@index([email])
 }
 
-enum Role {
-  OWNER
-  CUSTOMER
-}
-
+// services/sessions.ts
 model Session {
   id         String    @id // random token (stored hashed)
-  role       Role
+  email      String // the proved address; the role is decided from it on each request
   customerId String?
   customer   Customer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
   expiresAt  DateTime
   createdAt  DateTime  @default(now())
+  lastUsedAt DateTime  @default(now()) // to the hour; the owner's session ends when left unused
   // Owner: when the owner last opened "Today" (for "Нове з минулого візиту")
   lastSeenAt DateTime?
 }

@@ -1,29 +1,21 @@
-import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
+import Fastify, { type FastifyRequest } from 'fastify';
 import cookie from '@fastify/cookie';
 import multipart from '@fastify/multipart';
 import fstatic from '@fastify/static';
 import { mkdirSync } from 'node:fs';
 import { ZodError } from 'zod';
-import { Prisma, type Session } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { config } from './config.js';
 import { prisma } from './db.js';
-import { AppError, forbidden, unauthorized } from './lib/errors.js';
+import { AppError, forbidden } from './lib/errors.js';
 import { redactUrl } from './lib/privacy.js';
-import { sessionFromToken } from './services/auth.js';
+import { readSessions } from './routes/session.js';
 import { guardPublicWrites } from './routes/limits.js';
 import { publicRoutes } from './routes/public.js';
 import { customerRoutes } from './routes/customer.js';
 import { authRoutes } from './routes/auth.js';
 import { adminRoutes } from './routes/admin.js';
 import { devRoutes } from './routes/dev.js';
-
-declare module 'fastify' {
-  interface FastifyRequest {
-    session: Session | null;
-  }
-}
-
-export const SESSION_COOKIE = 'nazva_session';
 
 /** logTo: where tests read the log lines from. */
 export async function buildApp({ logTo }: { logTo?: { write(line: string): void } } = {}) {
@@ -57,10 +49,7 @@ export async function buildApp({ logTo }: { logTo?: { write(line: string): void 
     });
   }
 
-  app.decorateRequest('session', null);
-  app.addHook('onRequest', async (req) => {
-    req.session = await sessionFromToken(req.cookies[SESSION_COOKIE]);
-  });
+  readSessions(app);
 
   // API answers carry personal data (guest links, the account, the owner's screens): nothing keeps a copy.
   app.addHook('onSend', async (req, reply) => {
@@ -102,13 +91,4 @@ export async function buildApp({ logTo }: { logTo?: { write(line: string): void 
     }
   });
   return app;
-}
-
-export async function requireOwner(req: FastifyRequest, _reply: FastifyReply) {
-  if (!req.session) throw unauthorized();
-  if (req.session.role !== 'OWNER') throw forbidden();
-}
-
-export async function requireCustomer(req: FastifyRequest, _reply: FastifyReply) {
-  if (!req.session?.customerId) throw unauthorized();
 }

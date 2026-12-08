@@ -1,6 +1,7 @@
 import { markNoShows } from '../services/bookings.js';
 import { cancelUncollectedPickups, pollTracking } from '../services/orders.js';
 import { expireHolds, withdrawDeadInvoices } from '../services/payments.js';
+import { purgeSignIns } from '../services/sessions.js';
 import { processDueRefunds } from '../services/refunds.js';
 
 /**
@@ -13,6 +14,7 @@ const JOBS: [name: string, everyMs: number, fn: () => Promise<unknown>][] = [
   ['no-shows', 60_000, markNoShows],
   ['uncollected pickups', 60_000, cancelUncollectedPickups],
   ['tracking', 60_000, pollTracking],
+  ['old sign-ins', 3600_000, purgeSignIns],
 ];
 
 export async function runAllJobs() {
