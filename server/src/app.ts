@@ -10,6 +10,7 @@ import { prisma } from './db.js';
 import { AppError, forbidden, unauthorized } from './lib/errors.js';
 import { redactUrl } from './lib/privacy.js';
 import { sessionFromToken } from './services/auth.js';
+import { guardPublicWrites } from './routes/limits.js';
 import { publicRoutes } from './routes/public.js';
 import { customerRoutes } from './routes/customer.js';
 import { authRoutes } from './routes/auth.js';
@@ -36,6 +37,8 @@ export async function buildApp({ logTo }: { logTo?: { write(line: string): void 
     },
   };
   const app = Fastify({ logger, bodyLimit: 2 * 1024 * 1024, trustProxy: (_addr, hop) => hop < 1 });
+
+  guardPublicWrites(app);
 
   await app.register(cookie);
   await app.register(multipart, { limits: { fileSize: 10 * 1024 * 1024, files: 6 } });

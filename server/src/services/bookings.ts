@@ -76,7 +76,7 @@ export async function createBooking(input: CreateBookingInput) {
     const unavailable = costumes.find((c) => c.status !== 'SHOWN');
     if (unavailable) throw conflict('costume_unavailable', `«${unavailable.name}» зараз недоступний для бронювання`);
 
-    const contact = await contactFor(tx, input.customer, input.sessionCustomerId);
+    const contact = await contactFor(tx, input.customer, { accountId: input.sessionCustomerId, byOwner: input.source === 'OWNER' });
     const paid = input.source === 'OWNER' && input.ownerMarkedPaid;
     const fee = settings.bookingFee * ids.length;
 
@@ -230,8 +230,9 @@ export async function cancelBookingLines(bookingId: string, lineIds: string[] | 
       reason: opts.reason,
       details: amount > 0 ? `повернення ${amount / 100} ₴` : 'без повернення коштів',
     });
-    // Every cancellation is confirmed (FR-59), except an unpaid website hold running out.
-    if (b.status === 'BOOKED' || b.source === 'OWNER' || opts.actor !== 'SYSTEM') {
+    // Every cancellation is confirmed (FR-59), except of a website hold that nobody paid: nothing
+    // is emailed to an address before money has arrived from it, unless the owner acts.
+    if (b.status !== 'AWAITING_PAYMENT' || b.source === 'OWNER' || opts.actor === 'OWNER') {
       out.customer('MT-05', contactOf(b), T.mt05({ name: b.contactName, what, refund: amount, link: bookingLink(b.accessToken) }));
     }
     return { refunded: amount, whole };

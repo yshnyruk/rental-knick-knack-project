@@ -4,28 +4,17 @@ import { config } from '../config.js';
 import { requestCode, signOut, verifyCode, SESSION_DAYS } from '../services/auth.js';
 import { profileOf, updateProfile } from '../services/customers.js';
 import { requireCustomer, SESSION_COOKIE } from '../app.js';
-import { AppError } from '../lib/errors.js';
-import { slidingWindow } from '../lib/rateLimit.js';
-
-const codesPerIp = slidingWindow(60, 3600_000);
-// Guesses from one client across all addresses and codes: per-code limits alone let one client
-// spread guesses over many addresses. Generous for shared mobile IPs, tiny against 1,000,000 codes.
-const verifiesPerIp = slidingWindow(60, 3600_000);
 
 export async function authRoutes(app: FastifyInstance) {
   const as = z.enum(['customer', 'owner']).default('customer');
 
-  app.post('/auth/code', async (req) => {
+  app.post('/auth/code', { config: { guard: 'signInCode' } }, async (req) => {
     const b = z.object({ email: z.string(), as }).parse(req.body);
-    // Per-address limits live in requestCode; this one stops a single client mailing many addresses,
-    // which would burn the SMTP quota. Generous, since mobile carriers put many people behind one IP.
-    if (!codesPerIp.take(req.ip)) throw new AppError(429, 'too_many', 'Забагато запитів. Спробуйте пізніше.', { field: 'email' });
     return requestCode(b.email, b.as);
   });
 
-  app.post('/auth/verify', async (req, reply) => {
+  app.post('/auth/verify', { config: { guard: 'signInGuess' } }, async (req, reply) => {
     const b = z.object({ email: z.string(), code: z.string(), as }).parse(req.body);
-    if (!verifiesPerIp.take(req.ip)) throw new AppError(429, 'too_many', 'Забагато спроб. Спробуйте пізніше.', { field: 'code' });
     const { token, role } = await verifyCode(b.email, b.code, b.as);
     reply.setCookie(SESSION_COOKIE, token, {
       path: '/',
@@ -37,7 +26,7 @@ export async function authRoutes(app: FastifyInstance) {
     return { role };
   });
 
-  app.post('/auth/logout', async (req, reply) => {
+  app.post('/auth/logout', { config: { guard: 'session' } }, async (req, reply) => {
     await signOut(req.cookies[SESSION_COOKIE]);
     reply.clearCookie(SESSION_COOKIE, { path: '/' });
     return { ok: true };
@@ -50,7 +39,7 @@ export async function authRoutes(app: FastifyInstance) {
     return { role: 'CUSTOMER', customer: await profileOf(s.customerId!) };
   });
 
-  app.put('/me', { preHandler: requireCustomer }, async (req) => {
+  app.put('/me', { config: { guard: 'session' }, preHandler: requireCustomer }, async (req) => {
     const b = z.object({ name: z.string(), phone: z.string() }).parse(req.body);
     return updateProfile(req.session!.customerId!, b);
   });
