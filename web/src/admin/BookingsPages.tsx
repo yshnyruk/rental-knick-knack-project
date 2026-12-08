@@ -93,7 +93,7 @@ export function BookingsPage() {
 
       <section className="pad sec">
         {date && <p className="n-label" style={{ margin: '0 0 10px' }}>{weekdayDayMonth(date)} · видача після {shop?.pickupTime}</p>}
-        {q.isLoading ? <Loading /> : q.error ? <ErrorState error={q.error} /> : q.data!.length === 0 ? (
+        {q.isPending ? <Loading /> : q.error ? <ErrorState error={q.error} /> : q.data!.length === 0 ? (
           <Empty icon="calendar" title="Бронювань немає" body={date ? 'На цей день ще ніхто не забронював.' : 'Немає бронювань з таким статусом.'} />
         ) : (
           <div className="n-list">{q.data!.map((b) => <BookingRow key={b.id} b={b} showDate={!date} />)}</div>

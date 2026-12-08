@@ -29,6 +29,7 @@ Choices made with the user that the other documents don't carry, newest facts in
 - MT-05 is not sent when an unpaid website hold expires; it is sent for owner-entered bookings, which already got MT-01.
 - Owner-entered bookings don't send MT-04 to the owner.
 - A refund of a fee the owner marked as paid can't go through the provider: it becomes a "manual" refund shown in O-10.
+- The site sends a Content-Security-Policy (deploy/Caddyfile): its own files and Google Fonts only. Anything loaded from elsewhere must be added there; local dev and the browser tests don't send it, so check such a change behind Caddy.
 - Order numbers start at 1001. "Busy" costume tiles stay clickable, so a customer can pick another day.
 - The pickup button (Видано) appears only from the booked day onward.
 
