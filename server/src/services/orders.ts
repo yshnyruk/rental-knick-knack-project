@@ -21,6 +21,7 @@ import { changeOrder, loadOrder, type FullOrder } from './changes.js';
 import { Outbox, T, orderLink } from './messages.js';
 import { createRefund } from './refunds.js';
 import { getSettings } from './settings.js';
+import { MAX_OPEN_CASH_ORDERS } from '../domain/checkout.js';
 import { contactFor, contactOf, type CustomerInput } from './customers.js';
 import { reserve, restock, writeOff } from './stock.js';
 import { HOLD_MINUTES } from './bookings.js';
@@ -91,6 +92,21 @@ export interface CreateOrderInput extends QuoteInput {
   recipientPhone?: string;
 }
 
+/** BR-56. The lock lasts until commit, so orders placed at the same moment are counted too. */
+async function limitOpenCashOrders(tx: Tx, c: { contactEmail: string | null; contactPhone: string }) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('cash-on-pickup'))`;
+  const open = await tx.order.count({
+    where: {
+      paymentMethod: 'CASH_ON_PICKUP',
+      status: 'PLACED',
+      OR: [{ contactPhone: c.contactPhone }, ...(c.contactEmail ? [{ contactEmail: c.contactEmail }] : [])],
+    },
+  });
+  if (open >= MAX_OPEN_CASH_ORDERS) {
+    throw conflict('too_many_cash_orders', `У вас уже ${MAX_OPEN_CASH_ORDERS} замовлення з оплатою готівкою чекають на отримання. Заберіть їх або сплатіть це замовлення онлайн.`);
+  }
+}
+
 export async function createOrder(input: CreateOrderInput) {
   if (input.fulfilment === 'PICKUP' && input.paymentMethod === 'CASH_ON_DELIVERY') throw badRequest('Накладений платіж — лише для доставки поштою');
   if (input.fulfilment === 'POST' && input.paymentMethod === 'CASH_ON_PICKUP') throw badRequest('Готівкою при отриманні — лише для самовивозу');
@@ -102,9 +118,10 @@ export async function createOrder(input: CreateOrderInput) {
   const out = new Outbox();
   const res = await prisma.$transaction(async (tx) => {
     const q = await quote(tx, input);
+    const contact = await contactFor(tx, input.customer, { accountId: input.sessionCustomerId });
+    if (input.paymentMethod === 'CASH_ON_PICKUP') await limitOpenCashOrders(tx, contact);
     // Stock goes down when ordered (BR-10)
     for (const l of q.lines) await reserve(tx, l.item, l.quantity);
-    const contact = await contactFor(tx, input.customer, input.sessionCustomerId);
     const due = amountDueOnline(input.paymentMethod, q.itemsTotal, q.deliveryCharge);
     const placedNow = due === 0;
     const order = await tx.order.create({
@@ -268,7 +285,8 @@ export async function cancelOrder(orderId: string, cancel: Record<string, number
         opts.stockWasWrong ? 'залишок обнулено' : 'залишок відновлено',
       ].join('; '),
     });
-    if (!unpaid || opts.actor !== 'SYSTEM') {
+    // As for bookings: no email about an order nobody paid for, unless the owner cancels it (FR-59).
+    if (!unpaid || opts.actor === 'OWNER') {
       out.customer('MT-05', contactOf(o), T.mt05({ name: o.contactName, what, refund: outcome.refund, link: orderLink(o.accessToken) }));
     }
     return { refunded: outcome.refund, whole: outcome.wholeOrder };

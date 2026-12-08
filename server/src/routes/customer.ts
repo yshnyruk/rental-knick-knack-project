@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { prisma } from '../db.js';
-import { badRequest, forbidden, notFound, tooMany } from '../lib/errors.js';
+import { badRequest, conflict, forbidden } from '../lib/errors.js';
 import { createBooking, cancelBookingLines, setPlannedTimes, swapCostume, takenOn } from '../services/bookings.js';
 import { cancelOrder, createOrder, quote } from '../services/orders.js';
 import { loadBooking, loadOrder } from '../services/changes.js';
@@ -10,7 +10,6 @@ import { checkoutInfo, handlePaymentCallback, startCheckout } from '../services/
 import { payments } from '../integrations/payments/index.js';
 import { ownedBy } from '../services/customers.js';
 import { savePhoto } from '../integrations/storage/local.js';
-import { slidingWindow } from '../lib/rateLimit.js';
 import { costumeOut } from './serialize.js';
 import { bookingView, orderView } from './views.js';
 import { activeQty, orderTotal } from '../domain/orderMoney.js';
@@ -26,12 +25,9 @@ function requireEmail<T extends { email?: string | null }>(c: T): T {
 }
 const sessionCustomer = (req: FastifyRequest) => (req.session?.role === 'CUSTOMER' ? req.session.customerId : null);
 
-// Return-photo uploads: 20 per order per hour.
-const uploadsPerOrder = slidingWindow(20, 3600_000);
-
 export async function customerRoutes(app: FastifyInstance) {
   // ---------- bookings ----------
-  app.post('/bookings', async (req) => {
+  app.post('/bookings', { config: { guard: 'checkout' } }, async (req) => {
     const b = z.object({ date: z.string(), costumeIds: z.array(z.string()).min(1).max(20), customer: customerSchema }).parse(req.body);
     requireEmail(b.customer);
     const r = await createBooking({ ...b, sessionCustomerId: sessionCustomer(req), source: 'WEBSITE' });
@@ -43,7 +39,7 @@ export async function customerRoutes(app: FastifyInstance) {
     return bookingView(await loadBooking(prisma, { accessToken: token }));
   });
 
-  app.post('/bookings/:token/cancel', async (req) => {
+  app.post('/bookings/:token/cancel', { config: { guard: 'secretAddress' } }, async (req) => {
     const { token } = req.params as { token: string };
     const { lineIds } = z.object({ lineIds: z.union([z.literal('ALL'), z.array(z.string()).min(1)]) }).parse(req.body);
     const b = await loadBooking(prisma, { accessToken: token });
@@ -59,14 +55,14 @@ export async function customerRoutes(app: FastifyInstance) {
     return { costumes: rows.filter((c) => !taken.has(c.id)).map((c) => costumeOut(c, { free: true })) };
   });
 
-  app.post('/bookings/:token/swap', async (req) => {
+  app.post('/bookings/:token/swap', { config: { guard: 'secretAddress' } }, async (req) => {
     const { token } = req.params as { token: string };
     const { lineId, costumeId } = z.object({ lineId: z.string(), costumeId: z.string() }).parse(req.body);
     const b = await loadBooking(prisma, { accessToken: token });
     return bookingView(await swapCostume(b.id, lineId, costumeId, 'CUSTOMER'));
   });
 
-  app.post('/bookings/:token/times', async (req) => {
+  app.post('/bookings/:token/times', { config: { guard: 'secretAddress' } }, async (req) => {
     const { token } = req.params as { token: string };
     const t = z.object({ pickup: z.string().max(40).nullable(), return: z.string().max(40).nullable() }).parse(req.body);
     const b = await loadBooking(prisma, { accessToken: token });
@@ -78,8 +74,8 @@ export async function customerRoutes(app: FastifyInstance) {
   const lineSchema = z.object({ itemId: z.string(), quantity: z.number().int().min(1).max(99) });
   const postService = z.enum(['NOVA_POST', 'UKRPOSHTA', 'MEEST']).nullish();
 
-  app.post('/orders/quote', async (req) => {
-    const q = z.object({ lines: z.array(lineSchema).min(1), fulfilment: z.enum(['PICKUP', 'POST']), postService }).parse(req.body);
+  app.post('/orders/quote', { config: { guard: 'readOnly' } }, async (req) => {
+    const q = z.object({ lines: z.array(lineSchema).min(1).max(50), fulfilment: z.enum(['PICKUP', 'POST']), postService }).parse(req.body);
     const r = await quote(prisma, q);
     return {
       itemsTotal: r.itemsTotal,
@@ -91,10 +87,10 @@ export async function customerRoutes(app: FastifyInstance) {
     };
   });
 
-  app.post('/orders', async (req) => {
+  app.post('/orders', { config: { guard: 'checkout' } }, async (req) => {
     const b = z
       .object({
-        lines: z.array(lineSchema).min(1),
+        lines: z.array(lineSchema).min(1).max(50),
         fulfilment: z.enum(['PICKUP', 'POST']),
         postService,
         paymentMethod: z.enum(['ONLINE', 'CASH_ON_PICKUP', 'CASH_ON_DELIVERY']),
@@ -115,7 +111,7 @@ export async function customerRoutes(app: FastifyInstance) {
     return orderView(await loadOrder(prisma, { accessToken: token }));
   });
 
-  app.post('/orders/:token/cancel', async (req) => {
+  app.post('/orders/:token/cancel', { config: { guard: 'secretAddress' } }, async (req) => {
     const { token } = req.params as { token: string };
     const { lines } = z.object({ lines: z.union([z.literal('ALL'), z.record(z.string(), z.number().int().min(0))]) }).parse(req.body);
     const o = await loadOrder(prisma, { accessToken: token });
@@ -130,18 +126,17 @@ export async function customerRoutes(app: FastifyInstance) {
     return { eligibility: await returnEligibility(o), order: await orderView(o) };
   });
 
-  // Reached only through the order link, and capped per order, so strangers can't fill the disk.
-  app.post('/orders/:token/return-photos', async (req) => {
+  // Only for an order that can be returned right now, and capped per order, so a stranger can't fill the disk.
+  app.post('/orders/:token/return-photos', { config: { guard: 'returnPhoto' } }, async (req) => {
     const { token } = req.params as { token: string };
-    const o = await prisma.order.findUnique({ where: { accessToken: token }, select: { id: true, status: true } });
-    if (!o || o.status === 'AWAITING_PAYMENT') throw notFound('Замовлення не знайдено');
-    if (!uploadsPerOrder.take(o.id)) throw tooMany('Забагато фото. Спробуйте пізніше.');
+    const el = await returnEligibility(await loadOrder(prisma, { accessToken: token }));
+    if (!el.ok) throw conflict(el.why, 'Зараз повернення недоступне.');
     const file = await req.file();
     if (!file) throw forbidden('Немає файлу');
     return { path: await savePhoto(await file.toBuffer(), 'returns') };
   });
 
-  app.post('/orders/:token/returns', async (req) => {
+  app.post('/orders/:token/returns', { config: { guard: 'secretAddress' } }, async (req) => {
     const { token } = req.params as { token: string };
     const b = z
       .object({
@@ -165,13 +160,13 @@ export async function customerRoutes(app: FastifyInstance) {
     checkoutInfo((req.params as { id: string }).id, { sync: (req.query as { sync?: string }).sync === '1' }),
   );
 
-  app.post('/payments/:id/checkout', async (req) => startCheckout((req.params as { id: string }).id));
+  app.post('/payments/:id/checkout', { config: { guard: 'secretAddress' } }, async (req) => startCheckout((req.params as { id: string }).id));
 
   // Provider callback. Its signature covers the exact bytes, so this route alone gets the body unparsed.
   await app.register(async (raw) => {
     raw.removeContentTypeParser('application/json');
     raw.addContentTypeParser('application/json', { parseAs: 'buffer' }, (_req, body, done) => done(null, body));
-    raw.post('/payments/callback', async (req) => {
+    raw.post('/payments/callback', { config: { guard: 'signature' } }, async (req) => {
       let result;
       try {
         result = await payments.parseCallback(req.body as Buffer, String(req.headers['x-sign'] ?? ''));

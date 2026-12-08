@@ -65,7 +65,7 @@ UC → [07-use-cases.md](07-use-cases.md).
 | FR-56 | The owner can mark an uncollected parcel as returned; items go back on sale; online-paid items are refunded, and for cash on delivery the prepayment is kept. | UC-11 | PM suggestion, accepted by owner; Owner |
 | FR-57 | The owner can record money returned personally for cash-paid returns. | UC-07 | PM suggestion, accepted by owner |
 | FR-58 | A knick-knack can't be saved without a weight. | UC-12 | Owner |
-| FR-59 | The shop sends MT-05 on every cancellation and MT-06 on every return decision. | UC-06, UC-07 | PM suggestion, accepted by owner |
+| FR-59 | The shop sends MT-05 on every cancellation and MT-06 on every return decision. A website booking or order canceled before it was paid gets no MT-05, unless the owner canceled it. | UC-06, UC-07 | PM suggestion, accepted by owner; Changed with the owner, 2026-12-08 |
 | FR-60 | For cash on delivery by post, the customer pays an online prepayment covering delivery both ways when ordering; it counts toward the total and the rest is paid in cash at the post office. A whole order canceled before sending gets the prepayment back. Partial cancellations and a prepayment larger than the total: TBD. | UC-03, UC-06, UC-11 | Owner; PM suggestion, accepted by owner |
 
 ## Message texts

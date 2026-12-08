@@ -56,3 +56,5 @@ Applies to: BP → [05-business-processes.md](05-business-processes.md), E → [
 | BR-52 | For a booking the owner enters, the fee is either marked as paid or paid through a link with a 20-minute hold; [MT-01](08-functional-requirements.md) is sent either way. | BP-01 | Owner; PM suggestion, accepted by owner |
 | BR-53 | Cash on delivery by post needs an online prepayment covering delivery both ways. It counts toward the order total, and the rest is paid in cash at the post office. Partial cancellations and a prepayment larger than the total: TBD. | BP-04, BP-06 | Owner; PM suggestion, accepted by owner |
 | BR-54 | A customer mid-payment keeps the amounts shown when payment started. | BP-08 | PM suggestion, accepted by owner |
+| BR-55 | A name typed on the website is at most 60 characters of letters, spaces, apostrophes, hyphens and initials. A name the owner enters only has the length limit. | E-04, E-06 | Owner, 2026-12-08 |
+| BR-56 | One email or phone number has at most two cash-on-pickup orders waiting to be collected. | E-06 | Owner, 2026-12-08 |

@@ -25,8 +25,10 @@ import { sha256 } from '../src/lib/crypto.js';
 let app: FastifyInstance;
 const day = (plus: number) => DateTime.now().setZone(ZONE).plus({ days: plus }).toISODate()!;
 
-async function call<T = any>(method: 'GET' | 'POST' | 'PUT', url: string, body?: unknown, cookie?: string) {
-  const res = await app.inject({ method, url: `/api${url}`, payload: body as object, headers: cookie ? { cookie } : {} });
+let clients = 0;
+/** Each request comes from its own address unless `from` says otherwise, so per-address limits stay out of the way. */
+async function call<T = any>(method: 'GET' | 'POST' | 'PUT', url: string, body?: unknown, cookie?: string, from = `10.0.${++clients >> 8}.${clients & 255}`) {
+  const res = await app.inject({ method, url: `/api${url}`, payload: body as object, headers: { 'x-forwarded-for': from, ...(cookie ? { cookie } : {}) } });
   return { status: res.statusCode, body: res.json() as T, headers: res.headers };
 }
 
@@ -245,6 +247,46 @@ describe('guest links', () => {
     expect(lines.join('')).toContain('/api/bookings/…');
     expect(lines.join('')).not.toContain(token);
     expect(lines.join('')).not.toContain(paymentId);
+  });
+});
+
+describe('checkout without sign-in is hard to misuse', () => {
+  const customer = { name: 'Олена', phone: '0671234567', email: 'o@example.com' };
+  const cashOrder = async (over: Partial<typeof customer> = {}, from?: string) => {
+    const item = (await prisma.item.findFirstOrThrow({ where: { name: 'Свічки «Хвоя»' } })).id;
+    return call('POST', '/orders', { lines: [{ itemId: item, quantity: 1 }], fulfilment: 'PICKUP', paymentMethod: 'CASH_ON_PICKUP', customer: { ...customer, ...over } }, undefined, from);
+  };
+
+  it('takes a name, not a message, from the website; the owner may add a note (BR-55)', async () => {
+    const r = await cashOrder({ name: 'Приз тут: example.com' });
+    expect([r.status, r.body.error.details.field]).toEqual([400, 'name']);
+    expect(await prisma.message.count()).toBe(0);
+    const [a] = await costumeIds();
+    const owner = await ownerCookie();
+    const noted = await call('POST', '/admin/bookings', { date: day(5), costumeIds: [a], customer: { name: 'Наталія (мама Ані)', phone: '0503127705' }, markPaid: true }, owner);
+    expect(noted.status).toBe(200);
+  });
+
+  it('holds at most two cash-on-pickup orders for one email or phone (BR-56)', async () => {
+    const both = await Promise.all([cashOrder(), cashOrder()]);
+    expect(both.map((r) => r.status)).toEqual([200, 200]);
+    expect((await cashOrder({ phone: '0500000001' })).body.error.code).toBe('too_many_cash_orders'); // same email
+    expect((await cashOrder({ email: 'x@example.com' })).body.error.code).toBe('too_many_cash_orders'); // same phone
+    expect((await cashOrder({ phone: '0500000001', email: 'x@example.com' })).status).toBe(200);
+  });
+
+  it('limits bookings and orders from one address', async () => {
+    const attempt = () => call('POST', '/bookings', { date: day(5), costumeIds: ['none'], customer }, undefined, '203.0.113.20');
+    for (let i = 0; i < 15; i++) expect((await attempt()).status).not.toBe(429);
+    expect((await attempt()).status).toBe(429);
+    expect((await cashOrder({}, '203.0.113.20')).status).toBe(429); // orders share the count
+    expect((await cashOrder({}, '203.0.113.21')).status).toBe(200);
+  });
+
+  it('refuses to start with a public write that names no guard', async () => {
+    const fresh = await buildApp();
+    expect(() => fresh.post('/api/unguarded', async () => ({}))).toThrow(/without a guard/);
+    await fresh.close();
   });
 });
 
@@ -477,8 +519,10 @@ describe('access', () => {
       });
     expect((await upload('/return-photos')).statusCode).toBe(404); // old open route is gone
     expect((await upload('/orders/nope/return-photos')).statusCode).toBe(404);
-    expect((await upload(`/orders/${o.body.token}/return-photos`)).statusCode).toBe(404); // not paid yet
+    expect((await upload(`/orders/${o.body.token}/return-photos`)).statusCode).toBe(409); // not paid yet
     await pay(o.body.paymentId);
+    expect((await upload(`/orders/${o.body.token}/return-photos`)).statusCode).toBe(409); // nothing to return yet
+    await prisma.order.update({ where: { accessToken: o.body.token }, data: { status: 'COLLECTED', receivedAt: new Date() } });
     const ok = await upload(`/orders/${o.body.token}/return-photos`);
     expect(ok.statusCode).toBe(200);
     expect(ok.json().path).toMatch(/^\/uploads\/returns\/.+\.jpg$/);
@@ -728,10 +772,10 @@ describe('a hold and its payment', () => {
     expect((await call('POST', `/orders/${o.body.token}/cancel`, { lines: { [line.id]: 1 } })).status).toBe(409);
   });
 
-  it('canceled by hand while unpaid is confirmed by MT-05 (FR-59)', async () => {
+  it('canceled by the customer while unpaid sends nothing (FR-59)', async () => {
     const b = await unpaid();
     expect((await call('POST', `/bookings/${b.accessToken}/cancel`, { lineIds: 'ALL' })).status).toBe(200);
-    expect((await messages('MT-05')).length).toBe(1);
+    expect((await messages('MT-05')).length).toBe(0);
   });
 
   it('expiring without a payment stays silent and withdraws the invoice', async () => {
