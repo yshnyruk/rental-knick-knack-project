@@ -1,5 +1,20 @@
+# Guest links and payment pages open with no sign-in, so their addresses stay out of the logs
+# (the pattern is the one in server/src/lib/privacy.ts). The browser repeats the address in Referer.
+(private_log) {
+	format filter {
+		wrap json
+		request>uri regexp "[A-Za-z0-9_-]{32,}" "…"
+		request>headers>Referer delete
+	}
+}
+
 {
 	email {$ACME_EMAIL}
+
+	# Caddy's error log carries the request too
+	log default {
+		import private_log
+	}
 }
 
 # www.<domain> → <domain> (needs a DNS record for www too, or Caddy logs certificate errors for it)
@@ -54,6 +69,6 @@ www.{$DOMAIN} {
 
 	log {
 		output stdout
-		format json
+		import private_log
 	}
 }

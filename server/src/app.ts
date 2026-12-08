@@ -8,6 +8,7 @@ import { Prisma, type Session } from '@prisma/client';
 import { config } from './config.js';
 import { prisma } from './db.js';
 import { AppError, forbidden, unauthorized } from './lib/errors.js';
+import { redactUrl } from './lib/privacy.js';
 import { sessionFromToken } from './services/auth.js';
 import { publicRoutes } from './routes/public.js';
 import { customerRoutes } from './routes/customer.js';
@@ -23,10 +24,18 @@ declare module 'fastify' {
 
 export const SESSION_COOKIE = 'nazva_session';
 
-export async function buildApp() {
+/** logTo: where tests read the log lines from. */
+export async function buildApp({ logTo }: { logTo?: { write(line: string): void } } = {}) {
   // Trust one proxy hop: in production the API is reachable only through Caddy, which sets X-Forwarded-For,
   // so req.ip is the client's address (used by rate limits) and can't be spoofed with that header.
-  const app = Fastify({ logger: { level: config.isProd ? 'info' : 'warn' }, bodyLimit: 2 * 1024 * 1024, trustProxy: (_addr, hop) => hop < 1 });
+  const logger = {
+    level: config.isProd || logTo ? 'info' : 'warn',
+    stream: logTo,
+    serializers: {
+      req: (req: FastifyRequest) => ({ method: req.method, url: redactUrl(req.url), remoteAddress: req.ip }),
+    },
+  };
+  const app = Fastify({ logger, bodyLimit: 2 * 1024 * 1024, trustProxy: (_addr, hop) => hop < 1 });
 
   await app.register(cookie);
   await app.register(multipart, { limits: { fileSize: 10 * 1024 * 1024, files: 6 } });
@@ -49,6 +58,14 @@ export async function buildApp() {
   app.addHook('onRequest', async (req) => {
     req.session = await sessionFromToken(req.cookies[SESSION_COOKIE]);
   });
+
+  // API answers carry personal data (guest links, the account, the owner's screens): nothing keeps a copy.
+  app.addHook('onSend', async (req, reply) => {
+    if (req.url.startsWith('/api/')) reply.header('cache-control', 'no-store');
+  });
+
+  // Fastify's own 404 handler logs the whole address, which may be a guest link.
+  app.setNotFoundHandler((_req, reply) => reply.status(404).send({ error: { code: 'not_found', message: 'Не знайдено' } }));
 
   app.setErrorHandler((err, req, reply) => {
     if (err instanceof AppError) {

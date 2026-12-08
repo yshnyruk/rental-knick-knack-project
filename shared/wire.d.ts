@@ -77,7 +77,8 @@ export interface BookingView<D = string> {
   date: string;
   status: BookingStatus;
   source: 'WEBSITE' | 'OWNER';
-  customer: Contact;
+  /** the contact email, masked */
+  sentTo: string | null;
   price: number;
   bookingFee: number;
   deposit: number;
@@ -102,6 +103,7 @@ export interface BookingView<D = string> {
 /** O-05 */
 export interface OwnerBooking<D = string> extends BookingView<D> {
   id: string;
+  customer: Contact;
   history: HistoryEntry<D>[];
   refunds: { id: string; amount: number; status: RefundStatus; manual: boolean }[];
 }
@@ -128,9 +130,8 @@ export interface OrderView<D = string> {
   postService: PostService | null;
   city: string | null;
   branch: string | null;
-  recipientName: string | null;
-  recipientPhone: string | null;
-  customer: Contact;
+  /** the contact email, masked */
+  sentTo: string | null;
   paymentMethod: OrderPaymentMethod;
   itemsTotal: number;
   deliveryCharge: number;
@@ -171,6 +172,9 @@ export interface OrderView<D = string> {
 /** O-08 */
 export interface OwnerOrder<D = string> extends OrderView<D> {
   id: string;
+  customer: Contact;
+  recipientName: string | null;
+  recipientPhone: string | null;
   history: HistoryEntry<D>[];
   payments: { kind: PaymentKind; amount: number; method: PaidWith | null; kept: boolean; paidAt: D | null }[];
 }

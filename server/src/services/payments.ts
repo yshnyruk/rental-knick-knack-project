@@ -45,7 +45,7 @@ export async function checkoutInfo(paymentId: string, opts: { sync?: boolean } =
   let lastAttempt: 'failure' | null = null;
   if (opts.sync && p.status === 'PENDING' && p.providerRef) {
     const r = await payments.fetchStatus(p.providerRef).catch((e) => {
-      console.error('payment status check failed', p!.id, e);
+      console.error('payment status check failed', p!.providerRef, e);
       return null;
     });
     if (r?.status === 'success') {
@@ -214,7 +214,7 @@ export async function withdrawDeadInvoices() {
       if (r) await withdraw(r);
       await prisma.payment.updateMany({ where: { id: p.id, status: 'EXPIRED' }, data: { providerRef: null } });
     } catch (e) {
-      console.error('withdrawing an invoice failed', p.id, e);
+      console.error('withdrawing an invoice failed', p.providerRef, e);
     }
   }
 }

@@ -107,6 +107,10 @@ export function ReturnDetailPage() {
                 <button className="n-btn n-btn--secondary n-btn--sm" onClick={() => navigator.clipboard.writeText(r.cardNumber!.replace(/\s/g, '')).then(() => toast('Скопійовано'))}>Копіювати</button>
               </div>
             )}
+            {r.cardNumber && (
+              // anyone holding the order link can fill in a return, so the card is confirmed by phone
+              <p className="n-meta" style={{ margin: 0 }}>Перед переказом зателефонуйте клієнту <a href={`tel:${r.order.customer.phone}`}>{formatPhone(r.order.customer.phone)}</a> і підтвердьте номер картки.</p>
+            )}
             <p className="n-meta" style={{ margin: 0 }}>Номер картки видалимо, щойно ви позначите повернення.</p>
           </div>
         </section>
