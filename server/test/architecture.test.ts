@@ -21,6 +21,11 @@ const RULES: { rule: string; pattern: RegExp; only: string[] }[] = [
     only: ['services/stock.ts'],
   },
   {
+    rule: 'Accounts are made and changed by services/customers.ts (only a verified email makes one)',
+    pattern: /\.customer\.(create|createMany|update|updateMany|upsert)\(/,
+    only: ['services/customers.ts'],
+  },
+  {
     rule: 'Refunds are recorded with createRefund and sent only by the refund job',
     pattern: /payments\.refund\(|\.refund\.(create|createMany|upsert)\(/,
     only: ['services/refunds.ts'],

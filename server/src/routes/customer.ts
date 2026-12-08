@@ -8,6 +8,7 @@ import { loadBooking, loadOrder } from '../services/changes.js';
 import { requestReturn, returnEligibility } from '../services/returns.js';
 import { checkoutInfo, handlePaymentCallback, startCheckout } from '../services/payments.js';
 import { payments } from '../integrations/payments/index.js';
+import { ownedBy } from '../services/customers.js';
 import { savePhoto } from '../integrations/storage/local.js';
 import { slidingWindow } from '../lib/rateLimit.js';
 import { costumeOut } from './serialize.js';
@@ -185,14 +186,14 @@ export async function customerRoutes(app: FastifyInstance) {
 
   // ---------- account (C-19, C-20) ----------
   app.get('/me/activity', { preHandler: requireCustomer }, async (req): Promise<Activity<Date>> => {
-    const customerId = req.session!.customerId!;
+    const mine = await ownedBy(req.session!.customerId!);
     const [bookings, orders] = await Promise.all([
       prisma.booking.findMany({
-        where: { customerId, status: { not: 'AWAITING_PAYMENT' } },
+        where: { ...mine, status: { not: 'AWAITING_PAYMENT' } },
         include: { costumes: { include: { costume: true } } },
         orderBy: { date: 'desc' },
       }),
-      prisma.order.findMany({ where: { customerId, status: { not: 'AWAITING_PAYMENT' } }, include: { lines: true }, orderBy: { createdAt: 'desc' } }),
+      prisma.order.findMany({ where: { ...mine, status: { not: 'AWAITING_PAYMENT' } }, include: { lines: true }, orderBy: { createdAt: 'desc' } }),
     ]);
     return {
       bookings: bookings.map((b) => ({

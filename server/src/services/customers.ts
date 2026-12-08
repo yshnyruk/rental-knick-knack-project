@@ -1,4 +1,11 @@
-import type { Tx } from '../db.js';
+/**
+ * Who a booking or order is for, and what an account can see (E-07, BR-31).
+ *
+ * Every booking and order keeps its own contact details, as given. Nothing is looked up by phone or
+ * carried over from an earlier one: a phone proves nothing. An account exists only for someone who
+ * has proved an email by signing in, and it shows whatever carries that email.
+ */
+import { prisma, type Tx } from '../db.js';
 import { badRequest } from '../lib/errors.js';
 import { normalizePhone } from '../lib/phone.js';
 
@@ -18,7 +25,7 @@ export function normalizeEmail(raw: string, field = 'email') {
   return email;
 }
 
-export function validateCustomer(c: CustomerInput) {
+function validate(c: CustomerInput) {
   const name = c.name?.trim();
   if (!name) throw badRequest('Введіть ім\'я', { field: 'name' });
   const phone = normalizePhone(c.phone ?? '');
@@ -27,23 +34,52 @@ export function validateCustomer(c: CustomerInput) {
 }
 
 /**
- * Every customer gives a name and phone (BR-31).
- * Accounts are keyed by their verified sign-in email: a signed-in customer books as themselves and
- * their name and phone come from the form, but the email stays the sign-in one.
- * Guests are keyed by phone and email among guest records only. A phone proves nothing, so a guest
- * booking never lands in someone's account, and a guest record's email is never overwritten: else
- * anyone who knows a phone could put their own email on that record and claim its bookings by signing in.
- * A booking without an email (owner-entered) matches by phone alone and keeps the record's email.
+ * The contact columns of a new booking or order. A signed-in customer books with their sign-in email,
+ * whatever the form says, and their name and phone become the account's.
  */
-export async function upsertCustomer(tx: Tx, input: CustomerInput, sessionCustomerId?: string | null) {
-  const c = validateCustomer(input);
-  if (sessionCustomerId) {
-    return tx.customer.update({ where: { id: sessionCustomerId }, data: { name: c.name, phone: c.phone } });
-  }
-  const existing = await tx.customer.findFirst({
-    where: { phone: c.phone, hasAccount: false, ...(c.email ? { email: c.email } : {}) },
-    orderBy: { createdAt: 'desc' },
+export async function contactFor(tx: Tx, input: CustomerInput, accountId?: string | null) {
+  const account = accountId ? await tx.customer.findUniqueOrThrow({ where: { id: accountId } }) : null;
+  const c = validate(account ? { ...input, email: account.email } : input);
+  if (account) await tx.customer.update({ where: { id: account.id }, data: { name: c.name, phone: c.phone } });
+  return { contactName: c.name, contactPhone: c.phone, contactEmail: c.email };
+}
+
+/** The contact details of a stored booking or order. */
+export const contactOf = (r: { contactName: string; contactPhone: string; contactEmail: string | null }) => ({
+  name: r.contactName,
+  phone: r.contactPhone,
+  email: r.contactEmail,
+});
+
+/** The account of a verified email. A new one starts with the name and phone last given with it. */
+export async function accountFor(email: string) {
+  const account = await prisma.customer.findUnique({ where: { email } });
+  if (account) return account;
+  const latest = { where: { contactEmail: email }, orderBy: { createdAt: 'desc' } } as const;
+  const [booking, order] = await Promise.all([prisma.booking.findFirst(latest), prisma.order.findFirst(latest)]);
+  const last = [booking, order].filter((r) => r !== null).sort((a, b) => +b.createdAt - +a.createdAt)[0];
+  // upsert: two sign-ins at once make one account
+  return prisma.customer.upsert({
+    where: { email },
+    update: {},
+    create: { email, name: last?.contactName ?? '', phone: last?.contactPhone ?? '' },
   });
-  if (!existing) return tx.customer.create({ data: c });
-  return tx.customer.update({ where: { id: existing.id }, data: { name: c.name } });
+}
+
+export async function profileOf(accountId: string) {
+  const c = await prisma.customer.findUniqueOrThrow({ where: { id: accountId } });
+  return { name: c.name, phone: c.phone, email: c.email };
+}
+
+/** The email is the sign-in address and stays; name and phone are editable and only prefill new forms. */
+export async function updateProfile(accountId: string, input: { name: string; phone: string }) {
+  const v = validate(input);
+  const c = await prisma.customer.update({ where: { id: accountId }, data: { name: v.name, phone: v.phone } });
+  return { name: c.name, phone: c.phone, email: c.email };
+}
+
+/** Which bookings and orders an account shows (C-19). */
+export async function ownedBy(accountId: string) {
+  const { email } = await prisma.customer.findUniqueOrThrow({ where: { id: accountId } });
+  return { contactEmail: email };
 }

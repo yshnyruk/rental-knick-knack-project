@@ -1,5 +1,6 @@
 import { prisma } from '../db.js';
 import { isBeforeDayStart } from '../lib/time.js';
+import { contactOf } from '../services/customers.js';
 import { activeLines } from '../services/bookings.js';
 import type { FullBooking, FullOrder } from '../services/changes.js';
 import { returnEligibility, returnWindowEnd } from '../services/returns.js';
@@ -20,7 +21,7 @@ export async function bookingView(b: FullBooking): Promise<BookingView<Date>> {
     date: b.date,
     status: b.status,
     source: b.source,
-    customer: { name: b.customer.name, phone: b.customer.phone, email: b.customer.email },
+    customer: contactOf(b),
     price: b.price,
     bookingFee: b.bookingFee,
     deposit: b.deposit,
@@ -70,7 +71,7 @@ export async function orderView(o: FullOrder): Promise<OrderView<Date>> {
     branch: o.branch,
     recipientName: o.recipientName,
     recipientPhone: o.recipientPhone,
-    customer: { name: o.customer.name, phone: o.customer.phone, email: o.customer.email },
+    customer: contactOf(o),
     paymentMethod: o.paymentMethod,
     itemsTotal: itemsTotal(o.lines),
     deliveryCharge: o.deliveryCharge,

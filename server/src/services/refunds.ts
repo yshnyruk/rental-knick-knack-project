@@ -73,8 +73,8 @@ async function send(id: string) {
     where: { id },
     include: {
       payment: true,
-      booking: { include: { customer: true } },
-      order: { include: { customer: true } },
+      booking: true,
+      order: true,
     },
   });
   if (!r || r.status !== 'PENDING' || r.manual || !r.payment) return;
@@ -94,8 +94,8 @@ async function send(id: string) {
       return;
     }
     await tx.refund.update({ where: { id }, data: { status: 'FLAGGED' } });
-    const c = r.booking?.customer ?? r.order?.customer;
-    out.owner('MT-08', T.mt08({ amount: r.amount, name: c?.name ?? '—', phone: c ? formatPhone(c.phone) : '—', what: r.description }));
+    const c = r.booking ?? r.order;
+    out.owner('MT-08', T.mt08({ amount: r.amount, name: c?.contactName ?? '—', phone: c ? formatPhone(c.contactPhone) : '—', what: r.description }));
   });
 }
 

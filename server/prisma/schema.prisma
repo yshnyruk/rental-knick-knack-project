@@ -12,20 +12,14 @@ datasource db {
 
 // ---------- People & auth ----------
 
-// E-07
+// E-07: an account, made when someone signs in. Guests have none: contact details live on the booking or order.
 model Customer {
-  id         String    @id @default(cuid())
-  name       String
-  phone      String    @default("") // normalized +380XXXXXXXXX; "" for an account that hasn't booked yet
-  email      String? // lowercase; for an account it is the sign-in email and can't be changed
-  hasAccount Boolean   @default(false) // true once they sign in with an email code
-  createdAt  DateTime  @default(now())
-  bookings   Booking[]
-  orders     Order[]
-  sessions   Session[]
-
-  @@index([phone])
-  @@index([email])
+  id        String    @id @default(cuid())
+  name      String // prefills checkout; "" until they book or fill it in
+  phone     String    @default("") // normalized +380XXXXXXXXX or ""
+  email     String    @unique // lowercase; the sign-in email, can't be changed
+  createdAt DateTime  @default(now())
+  sessions  Session[]
 }
 
 model OtpCode {
@@ -213,8 +207,10 @@ enum FeePaidBy {
 model Booking {
   id                String           @id @default(cuid())
   number            Int              @unique @default(autoincrement())
-  customerId        String
-  customer          Customer         @relation(fields: [customerId], references: [id])
+  // as given for this one, and never changed by a later one (BR-31)
+  contactName       String
+  contactPhone      String
+  contactEmail      String? // lowercase; none = send nothing
   date              String // YYYY-MM-DD, Kyiv
   status            BookingStatus
   source            BookingSource    @default(WEBSITE)
@@ -236,6 +232,7 @@ model Booking {
 
   @@index([date])
   @@index([status])
+  @@index([contactEmail])
 }
 
 enum BookingCostumeStatus {
@@ -301,8 +298,10 @@ enum OrderPaymentMethod {
 model Order {
   id                String             @id @default(cuid())
   number            Int                @unique @default(autoincrement())
-  customerId        String
-  customer          Customer           @relation(fields: [customerId], references: [id])
+  // as given for this one, and never changed by a later one (BR-31)
+  contactName       String
+  contactPhone      String
+  contactEmail      String? // lowercase; none = send nothing
   status            OrderStatus
   fulfilment        Fulfilment
   postService       PostService?
@@ -327,6 +326,8 @@ model Order {
   payments          Payment[]
   refunds           Refund[]
   returnRequests    ReturnRequest[]
+
+  @@index([contactEmail])
 }
 
 model OrderLine {

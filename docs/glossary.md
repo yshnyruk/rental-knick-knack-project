@@ -16,7 +16,9 @@
 | Swap | Replacing a booked costume with another one free that day, with the customer's agreement. |
 | Take out of rental | Permanently remove a costume from rental (lost or ruined). |
 | Hide | Temporarily stop customers seeing and booking or ordering an item; existing bookings stay. |
-| Guest / Guest link | A customer without an account / the link they get to see and change their bookings and orders. |
+| Contact details | The name, phone and email given for one booking or order. They stay as given for that booking or order. |
+| Account | A person who has proved they own an email by signing in with a code. It shows every booking and order whose contact details carry that email. |
+| Guest / Guest link | Someone booking or ordering without signing in / the private link that lets whoever holds it see and change one booking or order. |
 | Delivery charge | The cost of sending a parcel, calculated automatically from the items' weights and added to a post order. |
 | Cash on delivery | A post order paid in cash when the customer collects the parcel at the post office. |
 | Prepayment | For cash on delivery: an online payment covering delivery both ways, counted toward the total and kept by the owner if the parcel isn't collected. |

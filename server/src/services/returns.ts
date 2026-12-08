@@ -4,6 +4,7 @@ import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { decrypt, encrypt, isValidCard } from '../lib/crypto.js';
 import { kyiv, now, returnDeadline } from '../lib/time.js';
 import { returnRefund } from '../domain/orderMoney.js';
+import { contactOf } from './customers.js';
 import { log } from './history.js';
 import { changeOrder, loadOrder, type Change, type FullOrder } from './changes.js';
 import { T } from './messages.js';
@@ -116,7 +117,7 @@ export async function requestReturn(orderToken: string, input: ReturnInput) {
 const loadReturn = (tx: Tx, id: string) =>
   tx.returnRequest.findUniqueOrThrow({
     where: { id },
-    include: { order: { include: { customer: true, lines: true } }, lines: { include: { orderLine: true } } },
+    include: { order: { include: { lines: true } }, lines: { include: { orderLine: true } } },
   });
 
 /** Changes a return request under its order's lock. */
@@ -140,8 +141,8 @@ export async function decideReturn(id: string, approve: boolean, reason?: string
     await log(tx, 'RETURN', id, approve ? 'Схвалено' : 'Відхилено', 'OWNER', { reason: approve ? undefined : reason });
     out.customer(
       'MT-06',
-      rr.order.customer,
-      T.mt06({ name: rr.order.customer.name, number: rr.order.number, approved: approve, address: settings.pickupAddress, reason: reason?.trim() }),
+      contactOf(rr.order),
+      T.mt06({ name: rr.order.contactName, number: rr.order.number, approved: approve, address: settings.pickupAddress, reason: reason?.trim() }),
     );
   });
 }

@@ -24,6 +24,7 @@ import { recount } from '../services/stock.js';
 import { historyOf } from '../services/history.js';
 import { getSettings } from '../services/settings.js';
 import { deletePhoto, savePhoto } from '../integrations/storage/local.js';
+import { contactOf } from '../services/customers.js';
 import { costumeOut, itemOut, photoUrls, shopOut } from './serialize.js';
 import { bookingView, orderView } from './views.js';
 import { activeQty, itemsTotal, orderTotal, returnedState, returnRefund } from '../domain/orderMoney.js';
@@ -41,8 +42,8 @@ export async function adminRoutes(app: FastifyInstance) {
     const today = todayIso();
     const lastSeen = req.session!.lastSeenAt ?? new Date(0);
     const [pickups, returnsDue, pickupOrders, postOrders, requests, flagged, manual, newBookings, newOrders] = await Promise.all([
-      prisma.booking.findMany({ where: { date: today, status: 'BOOKED' }, include: { customer: true, costumes: { where: { status: 'BOOKED' }, include: { costume: true } } } }),
-      prisma.booking.findMany({ where: { status: 'PICKED_UP', date: { lt: today } }, include: { customer: true }, orderBy: { date: 'asc' } }),
+      prisma.booking.findMany({ where: { date: today, status: 'BOOKED' }, include: { costumes: { where: { status: 'BOOKED' }, include: { costume: true } } } }),
+      prisma.booking.findMany({ where: { status: 'PICKED_UP', date: { lt: today } }, orderBy: { date: 'asc' } }),
       prisma.order.findMany({ where: { status: 'PLACED', fulfilment: 'PICKUP' }, orderBy: { pickupDeadline: 'asc' } }),
       prisma.order.groupBy({ by: ['postService'], where: { status: 'PLACED', fulfilment: 'POST' }, _count: true }),
       prisma.returnRequest.count({ where: { status: 'REQUESTED' } }),
@@ -57,8 +58,8 @@ export async function adminRoutes(app: FastifyInstance) {
       pickupTime: settings.pickupTime,
       returnTime: settings.returnTime,
       alerts: { flaggedRefunds: flagged, manualRefunds: manual },
-      pickups: pickups.map((b) => ({ id: b.id, name: b.customer.name, costumes: b.costumes.map((l) => l.costume.name) })),
-      returnsDue: returnsDue.map((b) => ({ id: b.id, name: b.customer.name, date: b.date })),
+      pickups: pickups.map((b) => ({ id: b.id, name: b.contactName, costumes: b.costumes.map((l) => l.costume.name) })),
+      returnsDue: returnsDue.map((b) => ({ id: b.id, name: b.contactName, date: b.date })),
       pickupOrders: pickupOrders.map((o) => ({ id: o.id, number: o.number, deadline: o.pickupDeadline })),
       postToSend: postOrders.map((g) => ({ service: g.postService, count: g._count })),
       returnRequests: requests,
@@ -81,7 +82,7 @@ export async function adminRoutes(app: FastifyInstance) {
     if (q.date && !q.status) delete where.status; // show everything for one day, unpaid included
     const rows = await prisma.booking.findMany({
       where,
-      include: { customer: true, costumes: { include: { costume: true } }, payments: true },
+      include: { costumes: { include: { costume: true } }, payments: true },
       orderBy: [{ date: q.date ? 'asc' : 'desc' }, { createdAt: 'asc' }],
       take: 300,
     });
@@ -90,8 +91,8 @@ export async function adminRoutes(app: FastifyInstance) {
       date: b.date,
       status: b.status,
       feePaidBy: b.feePaidBy,
-      name: b.customer.name,
-      phone: b.customer.phone,
+      name: b.contactName,
+      phone: b.contactPhone,
       costumes: b.costumes.filter((l) => l.status === 'BOOKED' || b.status === 'CANCELED' || b.status === 'NO_SHOW').map((l) => l.costume.name),
       plannedPickupSlot: b.plannedPickupSlot,
     }));
@@ -124,12 +125,12 @@ export async function adminRoutes(app: FastifyInstance) {
     const costumes = await prisma.costume.findMany({ where: { status: { not: 'TAKEN_OUT' } }, orderBy: { name: 'asc' } });
     const locks = await prisma.costumeDayLock.findMany({
       where: { date },
-      include: { bookingCostume: { include: { booking: { include: { customer: true } } } } },
+      include: { bookingCostume: { include: { booking: true } } },
     });
     const by = new Map(locks.map((l) => [l.costumeId, l.bookingCostume.booking]));
     return costumes.map((c) => {
       const b = by.get(c.id);
-      return { id: c.id, name: c.name, status: c.status, booking: b ? { id: b.id, name: b.customer.name, status: b.status } : null };
+      return { id: c.id, name: c.name, status: c.status, booking: b ? { id: b.id, name: b.contactName, status: b.status } : null };
     });
   });
 
@@ -206,7 +207,7 @@ export async function adminRoutes(app: FastifyInstance) {
   app.get('/orders', async (req) => {
     const q = z.object({ fulfilment: z.enum(['PICKUP', 'POST']).optional(), status: z.string().optional() }).parse(req.query);
     const where: Prisma.OrderWhereInput = { fulfilment: q.fulfilment, status: q.status ? (q.status as never) : { not: 'AWAITING_PAYMENT' } };
-    const rows = await prisma.order.findMany({ where, include: { customer: true, lines: true }, orderBy: { createdAt: 'desc' }, take: 300 });
+    const rows = await prisma.order.findMany({ where, include: { lines: true }, orderBy: { createdAt: 'desc' }, take: 300 });
     const counts = await prisma.order.groupBy({ by: ['fulfilment'], where: { status: 'PLACED' }, _count: true });
     return {
       counts: Object.fromEntries(counts.map((c) => [c.fulfilment, c._count])),
@@ -217,8 +218,8 @@ export async function adminRoutes(app: FastifyInstance) {
         fulfilment: o.fulfilment,
         postService: o.postService,
         paymentMethod: o.paymentMethod,
-        name: o.customer.name,
-        phone: o.customer.phone,
+        name: o.contactName,
+        phone: o.contactPhone,
         items: o.lines.filter((l) => activeQty(l) > 0).map((l) => (activeQty(l) > 1 ? `${l.name} × ${activeQty(l)}` : l.name)),
         total: orderTotal(o),
         createdAt: o.createdAt,
@@ -266,7 +267,7 @@ export async function adminRoutes(app: FastifyInstance) {
     };
     const rows = await prisma.returnRequest.findMany({
       where: status ? groups[status] : undefined,
-      include: { order: { include: { customer: true } }, lines: { include: { orderLine: true } } },
+      include: { order: true, lines: { include: { orderLine: true } } },
       orderBy: { createdAt: 'desc' },
     });
     const counts = await prisma.returnRequest.groupBy({ by: ['status'], _count: true });
@@ -276,7 +277,7 @@ export async function adminRoutes(app: FastifyInstance) {
         id: r.id,
         status: r.status,
         orderNumber: r.order.number,
-        name: r.order.customer.name,
+        name: r.order.contactName,
         items: r.lines.map((l) => (l.quantity > 1 ? `${l.orderLine.name} × ${l.quantity}` : l.orderLine.name)),
         amount: returnRefund(r.lines.map((l) => ({ quantity: l.quantity, unitPrice: l.orderLine.unitPrice }))),
         createdAt: r.createdAt,
@@ -288,7 +289,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string };
     const r = await prisma.returnRequest.findUnique({
       where: { id },
-      include: { order: { include: { customer: true } }, lines: { include: { orderLine: true } }, refunds: true },
+      include: { order: true, lines: { include: { orderLine: true } }, refunds: true },
     });
     if (!r) throw notFound();
     return {
@@ -314,7 +315,7 @@ export async function adminRoutes(app: FastifyInstance) {
         number: r.order.number,
         paymentMethod: r.order.paymentMethod,
         receivedAt: r.order.receivedAt,
-        customer: { name: r.order.customer.name, phone: r.order.customer.phone },
+        customer: { name: r.order.contactName, phone: r.order.contactPhone },
       },
       lines: r.lines.map((l) => ({ name: l.orderLine.name, quantity: l.quantity, ordered: l.orderLine.quantity, unitPrice: l.orderLine.unitPrice })),
       amount: returnRefund(r.lines.map((l) => ({ quantity: l.quantity, unitPrice: l.orderLine.unitPrice }))),
@@ -345,20 +346,22 @@ export async function adminRoutes(app: FastifyInstance) {
 
   // ---------- O-10 Payments ----------
   app.get('/payments', async (): Promise<Payments<Date>> => {
-    const refundInclude = { booking: { include: { customer: true } }, order: { include: { customer: true } } } as const;
+    const refundInclude = { booking: true, order: true } as const;
     const [attention, auto, recent] = await Promise.all([
       prisma.refund.findMany({ where: { OR: [{ status: 'FLAGGED' }, { status: 'PENDING', manual: true }] }, include: refundInclude, orderBy: { createdAt: 'asc' } }),
       prisma.refund.findMany({ where: { reason: 'LATE_PAYMENT' }, include: refundInclude, orderBy: { createdAt: 'desc' }, take: 20 }),
       prisma.payment.findMany({
         where: { status: { in: ['PAID', 'PENDING'] } },
-        include: { booking: { include: { customer: true } }, order: { include: { customer: true } }, refunds: true },
+        include: { booking: true, order: true, refunds: true },
         orderBy: { createdAt: 'desc' },
         take: 50,
       }),
     ]);
-    const who = (r: { booking: { customer: { name: string; phone: string } } | null; order: { customer: { name: string; phone: string } } | null }) =>
-      r.booking?.customer ?? r.order?.customer ?? null;
-    const cashPickup = await prisma.order.findMany({ where: { paymentMethod: 'CASH_ON_PICKUP', status: { in: ['PLACED', 'COLLECTED'] } }, include: { customer: true, lines: true }, orderBy: { createdAt: 'desc' }, take: 20 });
+    const who = (r: { booking: Parameters<typeof contactOf>[0] | null; order: Parameters<typeof contactOf>[0] | null }) => {
+      const c = r.booking ?? r.order;
+      return c && contactOf(c);
+    };
+    const cashPickup = await prisma.order.findMany({ where: { paymentMethod: 'CASH_ON_PICKUP', status: { in: ['PLACED', 'COLLECTED'] } }, include: { lines: true }, orderBy: { createdAt: 'desc' }, take: 20 });
     return {
       attention: attention.map((r) => ({ id: r.id, amount: r.amount, status: r.status, manual: r.manual, attempts: r.attempts, description: r.description, customer: who(r), createdAt: r.createdAt })),
       autoRefunded: auto.map((r) => ({ id: r.id, amount: r.amount, status: r.status, description: r.description, customer: who(r), createdAt: r.createdAt })),
@@ -375,7 +378,7 @@ export async function adminRoutes(app: FastifyInstance) {
           bookingDate: p.booking?.date ?? null,
           orderId: p.orderId,
           orderNumber: p.order?.number ?? null,
-          customer: (p.booking ?? p.order)?.customer.name ?? '',
+          customer: (p.booking ?? p.order)?.contactName ?? '',
           createdAt: p.createdAt,
         })),
         ...cashPickup.map((o) => ({
@@ -390,7 +393,7 @@ export async function adminRoutes(app: FastifyInstance) {
           bookingDate: null,
           orderId: o.id,
           orderNumber: o.number,
-          customer: o.customer.name,
+          customer: o.contactName,
           createdAt: o.createdAt,
         })),
       ].sort((a, b) => +b.createdAt - +a.createdAt),
@@ -508,8 +511,8 @@ export async function adminRoutes(app: FastifyInstance) {
         status: l.booking.status,
         feePaidBy: l.booking.feePaidBy,
         bookingFee: l.booking.bookingFee,
-        name: l.booking.customer.name,
-        phone: l.booking.customer.phone,
+        name: l.booking.contactName,
+        phone: l.booking.contactPhone,
       })),
     };
   });
