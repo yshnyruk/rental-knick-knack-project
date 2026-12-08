@@ -30,6 +30,9 @@ www.{$DOMAIN} {
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
 		X-Frame-Options DENY
+		# What the pages may load: our own files and Google Fonts (web/index.html); blob: is the owner's
+		# photo preview. A new outside script, font or image has to be added here, or the browser blocks it.
+		Content-Security-Policy "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		-Server
 	}
