@@ -23,7 +23,7 @@ server/                 Fastify API (TypeScript, ESM, Prisma 6)
 shared/wire.d.ts        types of what the API sends and the web reads; add response fields and statuses here
 deploy/                 production: compose (Caddy + api + Postgres), deploy/backup/restore scripts, VPS bootstrap; see deploy/README.md
 Dockerfile              targets `api` (migrates on start) and `web` (Caddy + static build)
-.github/workflows/ci.yml  typecheck, unit + integration tests, migration drift check, GHCR images, ssh deploy
+.github/workflows/ci.yml  typecheck, unit + integration + browser tests, migration drift check, GHCR images, ssh deploy
 web/                    React 19 + Vite + React Router 7 + TanStack Query
   src/customer/         C-xx screens;  src/admin/  O-xx screens (lazy chunk);  src/dev/  outbox page
   src/components/       ui.tsx (Sheet, Field, Toast, Countdown…), Icon.tsx (icons from the design), Calendar.tsx
@@ -38,6 +38,7 @@ npm run dev                  # API :3100 + web :5173 (Vite proxies /api and /upl
 npm test                     # unit
 npm run test:int -w server   # integration; needs DB nazva_test migrated
 npm run typecheck            # server + web
+npm run e2e                  # browser tests of checkout (e2e/); own DB nazva_e2e; once: npx playwright install chromium; stop `npm run dev` first
 ```
 
 - The API runs on **3100**, because port 3000 is taken by VS Code Live Preview on this machine.

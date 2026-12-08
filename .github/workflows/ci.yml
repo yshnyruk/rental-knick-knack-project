@@ -58,6 +58,10 @@ jobs:
             --shadow-database-url postgresql://nazva:nazva@localhost:5432/shadow --exit-code
       - run: npm run test:int -w server
       - run: npm run build
+      - name: Browser tests (checkout)
+        run: |
+          npx playwright install --with-deps chromium
+          npm run e2e
 
   images:
     name: Build images

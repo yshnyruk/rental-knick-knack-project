@@ -21,33 +21,56 @@ else
   echo "Database not running yet (first deploy?): skipping pre-deploy backup"
 fi
 
-sed -i.bak "s/^IMAGE_TAG=.*/IMAGE_TAG=$TAG/" .env && rm -f .env.bak
-# The shell already holds the old IMAGE_TAG from sourcing .env above, and compose
-# prefers the shell over .env: without this, every deploy ran the previous tag.
-export IMAGE_TAG="$TAG"
-docker compose pull api web
-docker compose up -d --remove-orphans
+# Starts a tag and succeeds only once the site serves it. Used as an `if` condition,
+# where `set -e` is off, so every step is chained.
+release() {
+  sed -i.bak "s/^IMAGE_TAG=.*/IMAGE_TAG=$1/" .env && rm -f .env.bak &&
+    # The shell already holds the old IMAGE_TAG from sourcing .env above, and compose
+    # prefers the shell over .env: without this, every deploy ran the previous tag.
+    export IMAGE_TAG="$1" &&
+    docker compose pull api web &&
+    docker compose up -d --remove-orphans &&
+    runs "$1" &&
+    healthy
+}
 
 # Fail rather than report success if the containers aren't running the requested images.
-for svc in api web; do
-  running="$(docker inspect --format '{{.Config.Image}}' "$(docker compose ps -q "$svc")")"
-  if [ "$running" != "$IMAGE_REPO/$svc:$TAG" ]; then
-    echo "$svc runs $running, expected $IMAGE_REPO/$svc:$TAG"
-    exit 1
-  fi
-done
+runs() {
+  for svc in api web; do
+    running="$(docker inspect --format '{{.Config.Image}}' "$(docker compose ps -q "$svc")")"
+    if [ "$running" != "$IMAGE_REPO/$svc:$1" ]; then
+      echo "$svc runs $running, expected $IMAGE_REPO/$svc:$1"
+      return 1
+    fi
+  done
+}
 
-echo "Waiting for health..."
-for i in $(seq 1 30); do
-  if curl -fsS "https://$DOMAIN/api/health" >/dev/null 2>&1; then
-    [ -n "$CURRENT" ] && [ "$CURRENT" != "$TAG" ] && echo "$CURRENT" > .previous_tag
-    docker image prune -f >/dev/null
-    echo "Healthy on $TAG"
-    exit 0
-  fi
-  sleep 4
-done
+healthy() {
+  echo "Waiting for health..."
+  for i in $(seq 1 30); do
+    curl -fsS "https://$DOMAIN/api/health" >/dev/null 2>&1 && return 0
+    sleep 4
+  done
+  echo "Health check failed"
+  return 1
+}
 
-echo "Health check failed on $TAG; logs:"
-docker compose logs --tail=80 api
+if release "$TAG"; then
+  [ -n "$CURRENT" ] && [ "$CURRENT" != "$TAG" ] && echo "$CURRENT" > .previous_tag
+  docker image prune -f >/dev/null
+  echo "Healthy on $TAG"
+  exit 0
+fi
+
+echo "Deploy of $TAG failed; api logs:"
+docker compose logs --tail=80 api || true
+# Put the version that was serving back. Images only: a migration the failed release applied stays.
+if [ -n "$CURRENT" ] && [ "$CURRENT" != "$TAG" ]; then
+  echo "Rolling back to $CURRENT"
+  if release "$CURRENT"; then
+    echo "Rolled back: $CURRENT is serving. $TAG was NOT deployed."
+  else
+    echo "Rollback to $CURRENT failed too: the site is down."
+  fi
+fi
 exit 1

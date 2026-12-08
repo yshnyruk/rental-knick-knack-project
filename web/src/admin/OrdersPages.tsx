@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qs } from '../api/client';
 import { Icon } from '../components/Icon';
 import { Empty, ErrorState, Field, Loading, Sheet, TextInput, TopBar, useAction } from '../components/ui';
-import { METHOD_TEXT, ORDER_STATUS, type OrderView } from '../customer/OrderPages';
+import { METHOD_TEXT, ORDER_STATUS } from '../customer/OrderPages';
 import { POST_NAMES, dateTime, dayMonth, formatPhone, kg, kyivIso, money, ownerRefundStatus } from '../lib/format';
 import { History } from './BookingsPages';
 import type { OwnerOrder, OwnerOrderRow as Row } from '../../../shared/wire.js';

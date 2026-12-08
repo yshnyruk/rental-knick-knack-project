@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, qs } from '../api/client';
 import { useShop, type Costume } from '../api/hooks';
@@ -11,7 +11,6 @@ import { dayMonth, money } from '../lib/format';
 
 /** O-06: a booking received by phone or messenger (UC-09). Same availability rules as the website. */
 export function NewBookingPage() {
-  const nav = useNavigate();
   const toast = useToast();
   const qc = useQueryClient();
   const shop = useShop();

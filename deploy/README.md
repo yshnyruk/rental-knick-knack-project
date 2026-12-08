@@ -17,7 +17,7 @@ GitHub Actions: test → build images → push to GHCR → ssh deploy.sh <sha>
 | `docker-compose.prod.yml` | VPS: `/opt/nazva/docker-compose.yml` | the stack |
 | `Caddyfile` | baked into the web image | HTTPS, SPA fallback, caching, security headers |
 | `.env.production.example` | VPS: `/opt/nazva/.env` | secrets and settings |
-| `deploy.sh` | VPS | backup, pull a tag, up, health check; `rollback` |
+| `deploy.sh` | VPS | backup, pull a tag, up, health check; goes back to the previous tag by itself if that fails; `rollback` |
 | `backup.sh` / `restore.sh` | VPS | `pg_dump` + uploads tarball, optional rclone off-site |
 | `bootstrap-vps.sh` | VPS, once, as root | Docker, firewall, `deploy` user, SSH hardening, backup cron |
 | `../.github/workflows/ci.yml` | GitHub | typecheck, unit + integration tests, migration drift check, images, deploy |
@@ -42,7 +42,7 @@ The app creates its Settings row on first start, with the placeholder values fro
 
 | Task | How |
 |------|-----|
-| Deploy | merge to `main` |
+| Deploy | merge to `main`. If the new version doesn't come up healthy, the previous one is put back and the workflow fails (images only: a migration it applied stays) |
 | Redeploy or roll back to a given build | Actions → CI/CD → Run workflow → `tag` = a commit SHA |
 | Roll back fast, on the server | `/opt/nazva/deploy.sh rollback` (only the images; restore the DB too if a migration broke it) |
 | Logs | `docker compose logs -f api` (JSON; Caddy access log in `web`) |
