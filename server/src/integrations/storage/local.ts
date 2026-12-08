@@ -1,4 +1,4 @@
-import { mkdir, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, stat, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { config } from '../../config.js';
@@ -30,6 +30,16 @@ export async function savePhoto(data: Buffer, folder: '' | 'returns' = ''): Prom
   const name = `${randomUUID()}${ext}`;
   await writeFile(join(dir, name), data);
   return `/uploads/${folder ? `${folder}/` : ''}${name}`;
+}
+
+/** Every stored return photo and when it arrived. */
+export async function listReturnPhotos(): Promise<{ path: string; uploadedAt: Date }[]> {
+  const dir = join(config.uploadsDir, 'returns');
+  const names = await readdir(dir).catch((e: NodeJS.ErrnoException) => {
+    if (e.code === 'ENOENT') return [];
+    throw e;
+  });
+  return Promise.all(names.map(async (name) => ({ path: `/uploads/returns/${name}`, uploadedAt: (await stat(join(dir, name))).mtime })));
 }
 
 export async function deletePhoto(path: string) {

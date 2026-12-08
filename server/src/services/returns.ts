@@ -6,6 +6,7 @@ import { kyiv, now, returnDeadline } from '../lib/time.js';
 import { returnRefund } from '../domain/orderMoney.js';
 import { contactOf } from './customers.js';
 import { log } from './history.js';
+import { deletePhoto, listReturnPhotos } from '../integrations/storage/local.js';
 import { changeOrder, loadOrder, type Change, type FullOrder } from './changes.js';
 import { T } from './messages.js';
 import { createRefund } from './refunds.js';
@@ -181,6 +182,39 @@ export async function markCashReturned(id: string, how: CashRefundMethod) {
     });
     await log(tx, 'RETURN', id, 'Кошти повернено особисто', 'OWNER', { details: how === 'CASH' ? 'готівкою' : 'переказом на картку' });
   });
+}
+
+const DAY_MS = 864e5;
+/** BR-57: how long a photo waits to be sent with a request, and how long it stays after the request ends. */
+const UNSENT_PHOTO_DAYS = 1;
+const FINISHED_PHOTO_DAYS = 30;
+
+/** The scheduled job (BR-57). Customers' own pictures aren't kept longer than they are needed. */
+export async function purgeReturnPhotos() {
+  const ago = (days: number) => new Date(Date.now() - days * DAY_MS);
+  const finished = await prisma.returnRequest.findMany({
+    where: {
+      OR: [
+        { status: 'REJECTED', decidedAt: { lt: ago(FINISHED_PHOTO_DAYS) } },
+        { status: 'REFUNDED', refundedAt: { lt: ago(FINISHED_PHOTO_DAYS) } },
+      ],
+      NOT: { photoPaths: { isEmpty: true } },
+    },
+    select: { id: true },
+  });
+  // A finished request only forgets its photos here; the files then go with the unsent ones below.
+  for (const { id } of finished) {
+    await changeReturn(id, async (rr, tx) => {
+      if (!rr.photoPaths.length) return;
+      await tx.returnRequest.update({ where: { id }, data: { photoPaths: [] } });
+      await log(tx, 'RETURN', id, 'Фото видалено', 'SYSTEM', { details: `минуло ${FINISHED_PHOTO_DAYS} днів` });
+    });
+  }
+
+  const old = (await listReturnPhotos()).filter((f) => f.uploadedAt < ago(UNSENT_PHOTO_DAYS));
+  if (!old.length) return;
+  const kept = new Set((await prisma.returnRequest.findMany({ select: { photoPaths: true } })).flatMap((r) => r.photoPaths));
+  for (const f of old) if (!kept.has(f.path)) await deletePhoto(f.path);
 }
 
 export function revealCard(enc: string | null) {
