@@ -58,3 +58,4 @@ Applies to: BP → [05-business-processes.md](05-business-processes.md), E → [
 | BR-54 | A customer mid-payment keeps the amounts shown when payment started. | BP-08 | PM suggestion, accepted by owner |
 | BR-55 | A name typed on the website is at most 60 characters of letters, spaces, apostrophes, hyphens and initials. A name the owner enters only has the length limit. | E-04, E-06 | Owner, 2026-12-08 |
 | BR-56 | One email or phone number has at most two cash-on-pickup orders waiting to be collected. | E-06 | Owner, 2026-12-08 |
+| BR-57 | A return photo never sent with a request is deleted after a day; a rejected or refunded request's photos are deleted after 30 days. | E-10 | Owner, 2026-12-08 |

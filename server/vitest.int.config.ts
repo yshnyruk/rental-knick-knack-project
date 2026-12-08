@@ -1,3 +1,6 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig } from 'vitest/config';
 
 /** Integration tests: run against a separate database (nazva_test), never the dev one. */
@@ -12,6 +15,8 @@ export default defineConfig({
       DEV_SHOW_OTP: 'true',
       PUBLIC_URL: 'http://localhost:5173',
       JOBS_ENABLED: 'false',
+      // their own folder: the photo clean-up deletes files the (test) database doesn't mention
+      UPLOADS_DIR: mkdtempSync(join(tmpdir(), 'nazva-test-uploads-')),
     },
   },
 });
