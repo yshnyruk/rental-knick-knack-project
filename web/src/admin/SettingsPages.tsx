@@ -143,6 +143,7 @@ export function MorePage() {
       <section className="pad sec stack">
         <button className="n-btn n-btn--primary n-btn--owner n-btn--block" disabled={busy} onClick={save}>Зберегти</button>
         <button className="n-btn n-btn--ghost" onClick={async () => { await api.post('/auth/logout'); qc.clear(); nav('/', { replace: true }); }}>Вийти</button>
+        <button className="n-btn n-btn--ghost" onClick={async () => { if (await run(() => api.post('/admin/sign-out-everywhere'), 'Ви вийшли на всіх пристроях')) { qc.clear(); nav('/', { replace: true }); } }}>Вийти на всіх пристроях</button>
       </section>
     </main>
   );

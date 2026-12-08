@@ -6,7 +6,7 @@ import { useMe, type Costume, type Item } from '../api/hooks';
 import { Icon } from '../components/Icon';
 import { Empty, ErrorState, Field, Loading, Photo, TextInput, TopBar, useAction, useToast } from '../components/ui';
 import { dateTime, dayMonth, money, kyivIso } from '../lib/format';
-import { basket } from '../lib/store';
+import { basket, contact } from '../lib/store';
 import { BOOKING_STATUS } from './BookingPages';
 import { ORDER_STATUS } from './OrderPages';
 import { ContactSheet } from './ContactSheet';
@@ -297,7 +297,11 @@ export function ProfilePage() {
       </section>
       <section className="pad sec stack">
         <button className="n-btn n-btn--ghost" onClick={() => setContactOpen(true)}><Icon name="chat" sm /> Зв'язатися з нами</button>
-        <button className="n-btn n-btn--destructive" onClick={async () => { await api.post('/auth/logout'); await qc.invalidateQueries(); nav('/'); }}>Вийти</button>
+        <button className="n-btn n-btn--destructive" onClick={async () => { await api.post('/auth/logout');
+          // the device may be shared: forget the details kept to prefill checkout, and what was loaded
+          contact.set({ name: '', phone: '', email: '' });
+          qc.clear();
+          nav('/'); }}>Вийти</button>
       </section>
       <ContactSheet open={contactOpen} onClose={() => setContactOpen(false)} />
     </main>

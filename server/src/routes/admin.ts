@@ -5,7 +5,8 @@ import { prisma } from '../db.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { uah } from '../lib/money.js';
 import { day, isIsoDate, maxBookingIso, now, todayIso } from '../lib/time.js';
-import { requireOwner } from '../app.js';
+import { requireOwner, signOut } from './session.js';
+import { endAllOwnerSessions, markSeen } from '../services/sessions.js';
 import {
   cancelBookingLines,
   createBooking,
@@ -37,10 +38,16 @@ const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 export async function adminRoutes(app: FastifyInstance) {
   app.addHook('preHandler', requireOwner);
 
+  app.post('/sign-out-everywhere', async (req, reply) => {
+    await endAllOwnerSessions();
+    await signOut(req, reply);
+    return { ok: true };
+  });
+
   // ---------- O-02 Today ----------
   app.get('/today', async (req) => {
     const today = todayIso();
-    const lastSeen = req.session!.lastSeenAt ?? new Date(0);
+    const lastSeen = req.caller!.lastSeenAt ?? new Date(0);
     const [pickups, returnsDue, pickupOrders, postOrders, requests, flagged, manual, newBookings, newOrders] = await Promise.all([
       prisma.booking.findMany({ where: { date: today, status: 'BOOKED' }, include: { costumes: { where: { status: 'BOOKED' }, include: { costume: true } } } }),
       prisma.booking.findMany({ where: { status: 'PICKED_UP', date: { lt: today } }, orderBy: { date: 'asc' } }),
@@ -68,7 +75,7 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   app.post('/today/seen', async (req) => {
-    await prisma.session.update({ where: { id: req.session!.id }, data: { lastSeenAt: new Date() } });
+    await markSeen(req.caller!.sessionId);
     return { ok: true };
   });
 
