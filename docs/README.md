@@ -39,3 +39,4 @@ A mobile-first website for a one-person business that rents out children's costu
 | [09-non-functional-requirements.md](09-non-functional-requirements.md) | Look, language, devices, payment experience | Complete |
 | [10-data-model.md](10-data-model.md) | Information the shop keeps and how it connects | Complete |
 | [glossary.md](glossary.md) | The owner's terms | Complete |
+| [decisions.md](decisions.md) | Choices made while building, which the documents above don't carry | Living |

@@ -10,6 +10,7 @@
     "seed": "tsx --env-file=.env prisma/seed.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "pretest:int": "DATABASE_URL=${TEST_DATABASE_URL:-postgresql://nazva:nazva@localhost:5432/nazva_test} prisma migrate deploy",
     "test:int": "vitest run --config vitest.int.config.ts",
     "migrate:deploy": "prisma migrate deploy"
   },
