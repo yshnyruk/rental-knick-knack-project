@@ -4,7 +4,7 @@ Costume rental + handmade knick-knack shop (Ukraine). Customer site (mobile-firs
 
 ## Sources of truth
 
-1. **[docs/](docs/README.md) win.** IDs: BP (processes), BR (rules), UC, FR, MT (message texts), E (entities). Cite them in code comments when a rule comes from them.
+1. **[docs/](docs/README.md) win.** IDs: BP (processes), BR (rules), UC, FR, MT (message texts), E (entities). Cite them in code comments when a rule comes from them. The glossary is `docs/glossary.md` and decisions go in `docs/decisions.md` (no `GLOSSARY.md`, no `docs/adr/`).
 2. **[design/](design/) is reference only and has known problems.** Match its look; don't copy its mistakes. Screens: customer C-01…C-20, owner O-01…O-16. Its CSS lives in `web/src/styles/nazva.css`; app fixes go in `web/src/styles/app.css`, not in nazva.css.
 3. When docs and design disagree, or a doc says TBD, ask the user one question at a time. Don't guess.
 
@@ -38,11 +38,13 @@ npm run dev                  # API :3100 + web :5173 (Vite proxies /api and /upl
 npm test                     # unit
 npm run test:int -w server   # integration; creates and migrates DB nazva_test itself (needs db:up)
 npm run typecheck            # server + web
-npm run e2e                  # browser tests of checkout (e2e/); own DB nazva_e2e; once: npx playwright install chromium; stop `npm run dev` first
+npm run e2e                  # browser tests (e2e/): checkout, and every page opened directly; own DB nazva_e2e; once: npx playwright install chromium; stop `npm run dev` first
+npm run e2e:serve            # that same app, for looking at by hand; then `node e2e/dia.mjs walk` opens every page in Dia (see its header)
 ```
 
 - Run `npm ci` before anything: without `node_modules`, `npx prisma` downloads another major version.
 - The API runs on **3100**, because port 3000 is taken by VS Code Live Preview on this machine.
+- Browser checks use the user's own browser, Dia, through `e2e/dia.mjs`; the user switches its remote debugging on. Don't download Chromium.
 - Prisma is pinned to **6.x** (classic client, no driver adapters); TypeScript to 5.9. Web and root must share one Vite major version, or the plugin types clash.
 - npm 11 blocks install scripts; Prisma engines download on `prisma generate` anyway.
 - Production: one VPS, Docker Compose, deploy on push to `main` (deploy/README.md). Exactly one API instance (in-process jobs, local uploads). The API creates the Settings row on start (`ensureSettings`); the seed refuses `NODE_ENV=production`. `config.ts` refuses to start in production with `DEV_SHOW_OTP=true`, a zero card key, or a non-https `PUBLIC_URL`.
@@ -58,7 +60,7 @@ npm run e2e                  # browser tests of checkout (e2e/); own DB nazva_e2
 - Double booking is prevented by the `CostumeDayLock` unique index (costumeId, date), not by checks in code. Release the lock on cancel, swap, expiry and no-show.
 - Some writes are allowed in one module only (locked changes, stock, refunds, invoices): `server/test/architecture.test.ts` says which and why.
 - Customer pages are reached by unguessable access tokens (`/b/:token`, `/o/:token`), which serve as the guest link. Admin routes require the OWNER session; the owner signs in with `OWNER_EMAIL` + one-time code.
-- **The GitHub repository is public.** In commits and pull requests, describe a fix for a live security or money flaw without a recipe for exploiting it.
+- **The GitHub repository is public.** In commits, pull requests, test names and docs, describe a fix for a live security or money flaw without a recipe for exploiting it.
 - New business rule → put the pure part in `src/domain/`, unit-test it, and cover the flow in `test/flows.int.test.ts`.
 
 ## Decisions already made
