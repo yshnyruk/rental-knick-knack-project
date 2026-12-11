@@ -19,7 +19,7 @@ server/                 Fastify API (TypeScript, ESM, Prisma 6)
   src/integrations/     ports, mocks and real adapters: payments (plata by mono; the mock is the real adapter on a fake bank, `fakeBank.ts`, page at /dev/bank), messaging (email only: SMTP), storage (local disk). Picked by PAYMENT_PROVIDER / EMAIL_PROVIDER. No post-service integration: the owner ships by hand and the delivery charge is her price table (`domain/deliveryRates.ts`)
   src/routes/           public.ts (catalog), customer.ts (token links), auth.ts, admin.ts (owner only), dev.ts (mock bank, outbox, parcels; not in prod)
   src/jobs/scheduler.ts in-process, idempotent: hold expiry, refund retries, no-shows, 3-day pickup expiry
-  test/*.test.ts        unit; test/*.int.test.ts integration (real DB "nazva_test")
+  test/*.test.ts        unit; test/*.int.test.ts integration, one file per flow on test/harness.ts (real DB "nazva_test")
 shared/wire.d.ts        types of what the API sends and the web reads; add response fields and statuses here
 deploy/                 production: compose (Caddy + api + Postgres), deploy/backup/restore scripts, VPS bootstrap; see deploy/README.md
 Dockerfile              targets `api` (migrates on start) and `web` (Caddy + static build)
@@ -62,7 +62,7 @@ npm run e2e:serve            # that same app, for looking at by hand; then `node
 - Some writes are allowed in one module only (locked changes, stock, refunds, invoices): `server/test/architecture.test.ts` says which and why.
 - Customer pages are reached by unguessable access tokens (`/b/:token`, `/o/:token`), which serve as the guest link. Admin routes require the OWNER session; the owner signs in with `OWNER_EMAIL` + one-time code.
 - **The GitHub repository is public.** In commits, pull requests, test names and docs, describe a fix for a live security or money flaw without a recipe for exploiting it.
-- New business rule → put the pure part in `src/domain/`, unit-test it, and cover the flow in `test/flows.int.test.ts`.
+- New business rule → put the pure part in `src/domain/`, unit-test it, and cover the flow in the `test/<flow>.int.test.ts` it belongs to (bookings, orders, payments, refunds, access, returns, screens, concurrency); they share `test/harness.ts` (`setupFlows()`, `call`, `book`, `pay`, `ownerCookie`).
 
 ## Decisions already made
 
