@@ -1,13 +1,16 @@
 /**
- * Browser checks in your own browser (Dia), for when Playwright's Chromium isn't installed.
- *   1. Turn on "Allow remote debugging for this browser instance" at dia://inspect/#remote-debugging
- *   2. npm run e2e:serve          (another terminal)
- *   3. node e2e/dia.mjs walk      opens every page; prints what raised an error or was blocked
- * It works in a private browser context and attaches only to tabs it opens itself. Turn debugging off afterwards.
- * In your own script: import { open } from './dia.mjs'.
+ * Browser checks with Dia's own engine, in the background: a headless Dia with a throwaway profile, so no window
+ * opens and your tabs are never touched.
+ *   1. npm run e2e:serve          (another terminal)
+ *   2. node e2e/dia.mjs walk      opens every page; prints what raised an error or was blocked
+ * To watch it in your own Dia instead: turn on "Allow remote debugging for this browser instance" at
+ * dia://inspect/#remote-debugging and run with DIA_ATTACH=1 (it opens a private context; turn debugging off afterwards).
+ * In your own script: import { open } from './dia.mjs', and finish with await page.end().
  */
 import puppeteer from 'puppeteer-core';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { COOKIE, walk } from './walk.mjs';
@@ -15,8 +18,17 @@ import { COOKIE, walk } from './walk.mjs';
 const WEB = process.env.WEB ?? 'http://localhost:5173';
 const PORT_FILE = process.env.DEVTOOLS_PORT_FILE ?? `${homedir()}/Library/Application Support/Dia/User Data/DevToolsActivePort`;
 
-/** A private context on a phone-sized screen. page.problems collects script errors, console errors and blocked resources. */
-export async function open() {
+const DIA = process.env.DIA_BINARY ?? '/Applications/Dia.app/Contents/MacOS/Dia';
+
+/** Dia without a window: its own throwaway profile. Returns the browser and a function that cleans up. */
+async function launchHeadless() {
+  const dir = mkdtempSync(join(tmpdir(), 'dia-headless-'));
+  const browser = await puppeteer.launch({ executablePath: DIA, headless: true, userDataDir: dir, args: ['--no-first-run', '--no-default-browser-check'] });
+  return { browser, newPage: () => browser.newPage(), end: async () => { await browser.close(); rmSync(dir, { recursive: true, force: true }); } };
+}
+
+/** Your own Dia, which opens a window: a private context in it. */
+async function attach() {
   const [port, path] = readFileSync(PORT_FILE, 'utf8').trim().split('\n');
   const browser = await puppeteer.connect({
     browserWSEndpoint: `ws://127.0.0.1:${port}${path}`,
@@ -25,12 +37,18 @@ export async function open() {
     targetFilter: (t) => t.type() !== 'page' || t.url() === 'about:blank' || t.url() === '' || t.url().startsWith(WEB),
   });
   const context = await browser.createBrowserContext();
-  const page = await context.newPage();
+  return { browser, newPage: () => context.newPage(), end: async () => { await context.close().catch(() => {}); await browser.disconnect(); } };
+}
+
+/** A page on a phone-sized screen. page.problems collects script errors, console errors and blocked resources. */
+export async function open() {
+  const { newPage, end } = process.env.DIA_ATTACH ? await attach() : await launchHeadless();
+  const page = await newPage();
   await page.setViewport({ width: 412, height: 860, isMobile: true, hasTouch: true });
   page.problems = [];
   page.on('pageerror', (e) => page.problems.push(`${new URL(page.url()).pathname}: ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && page.problems.push(`${new URL(page.url()).pathname}: ${m.text()}`));
-  page.end = async () => { await context.close().catch(() => {}); await browser.disconnect(); };
+  page.end = end;
   return page;
 }
 
