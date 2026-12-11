@@ -31,6 +31,8 @@ Choices made with the user that the other documents don't carry, newest facts in
 
 - **Cover preview** (2026-12-11): the photo editors (O-12, O-14) show the first photo on the catalogue's real tile styles (small, wide and large tiles on a phone, a small tile on a computer, and the item page), so the owner sees how it is cropped from the centre. Photos are not cropped or edited on upload.
 
+- **Holds** (2026-12-11, `services/holds.ts`): `services/payments.ts` deals with payments and invoices and meets a booking or order only as a hold: confirm when paid in time, a label for texts, a history note, and the list of overdue holds to cancel. Booking and order are its two adapters; a new payable thing adds a third.
+
 ## Defaults chosen during the build (change if the user disagrees)
 
 - New pickup/return times apply to existing bookings too (UC-08); only amounts are snapshotted per booking (BR-18).

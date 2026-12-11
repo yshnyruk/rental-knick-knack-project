@@ -2,13 +2,10 @@ import { prisma } from '../db.js';
 import { config } from '../config.js';
 import { AppError, conflict, notFound } from '../lib/errors.js';
 import { formatPhone } from '../lib/phone.js';
-import { formatDayUk } from '../lib/time.js';
 import { payments } from '../integrations/payments/index.js';
 import type { CallbackResult, Checkout } from '../integrations/payments/types.js';
-import { cancelBookingLines, confirmBookingPaid } from './bookings.js';
-import { cancelOrder, confirmOrderPaid } from './orders.js';
-import { log } from './history.js';
-import { changeBooking, changeOrder, type Change, type FullBooking, type FullOrder } from './changes.js';
+import { holdOf, overdueHolds, type Held, type OverdueHold } from './holds.js';
+import type { Change } from './changes.js';
 import { T } from './messages.js';
 import { createRefund } from './refunds.js';
 import type { PaymentInfo } from '../../../shared/wire.js';
@@ -99,7 +96,7 @@ export async function startCheckout(paymentId: string): Promise<Checkout> {
   const { checkout, providerRef } = await payments.createCheckout({
     reference: p.id,
     amount: p.amount,
-    description: p.booking ? `Бронювання на ${formatDayUk(p.booking.date)}` : `Замовлення №${p.order!.number}`,
+    description: holdOf(p).description,
     resultUrl,
     callbackUrl: `${config.publicUrl}/api/payments/callback`,
     expiresAt: target.holdExpiresAt,
@@ -110,18 +107,15 @@ export async function startCheckout(paymentId: string): Promise<Checkout> {
 
 /** Provider callback. Idempotent. */
 export async function handlePaymentCallback(r: CallbackResult) {
-  const ids = await prisma.payment.findUnique({ where: { id: r.reference }, select: { bookingId: true, orderId: true } });
-  if (!ids) throw notFound('Unknown payment');
+  const found = await prisma.payment.findUnique({ where: { id: r.reference }, include: PAYMENT_TARGET });
+  if (!found) throw notFound('Unknown payment');
+  const hold = holdOf(found);
   // The payment is read under the lock of what it pays for, so a duplicate callback or a cancel can't interleave.
-  const settle: Change<FullBooking | FullOrder, void> = async (target, tx, out) => {
-    const p = await tx.payment.findUniqueOrThrow({ where: { id: r.reference }, include: { booking: true, order: true } });
+  const settle: Change<Held, void> = async (target, tx, out) => {
+    const p = await tx.payment.findUniqueOrThrow({ where: { id: r.reference } });
     if (p.status === 'PAID') return; // duplicate callback
     if (r.status === 'pending') return; // not final yet (3-D Secure, processing…): wait for the final callback
-    if (r.status !== 'success') {
-      if (p.bookingId) await log(tx, 'BOOKING', p.bookingId, 'Оплата не пройшла', 'SYSTEM');
-      if (p.orderId) await log(tx, 'ORDER', p.orderId, 'Оплата не пройшла', 'SYSTEM');
-      return;
-    }
+    if (r.status !== 'success') return hold.note(tx, 'Оплата не пройшла');
     if (r.amount !== p.amount) throw conflict('amount_mismatch', 'Payment amount mismatch');
 
     const paidAt = r.at ?? new Date();
@@ -132,42 +126,27 @@ export async function handlePaymentCallback(r: CallbackResult) {
 
     // What counts is when the money was paid, not when we heard of it.
     const stillHeld = target.status === 'AWAITING_PAYMENT' && target.holdExpiresAt && paidAt <= target.holdExpiresAt;
-    if (stillHeld) {
-      if ('costumes' in target) await confirmBookingPaid(tx, target, out);
-      else await confirmOrderPaid(tx, target, out);
-      return;
-    }
+    if (stillHeld) return hold.confirmPaid(tx, target, out);
 
     // Late payment: the hold ran out — refund in full and tell the owner (BR-29, MT-07).
-    const what = p.booking ? `бронювання на ${formatDayUk(p.booking.date)}` : `замовлення №${p.order!.number}`;
     await createRefund(tx, {
       amount: p.amount,
       reason: 'LATE_PAYMENT',
-      description: `оплата після скасування: ${what}`,
+      description: `оплата після скасування: ${hold.label}`,
       paymentId: p.id,
       bookingId: p.bookingId ?? undefined,
       orderId: p.orderId ?? undefined,
     });
-    out.owner('MT-07', T.mt07({ amount: p.amount, name: target.contactName, phone: formatPhone(target.contactPhone), what }));
-    if (p.bookingId) await log(tx, 'BOOKING', p.bookingId, 'Оплата надійшла після скасування — повернуто', 'SYSTEM');
-    if (p.orderId) await log(tx, 'ORDER', p.orderId, 'Оплата надійшла після скасування — повернуто', 'SYSTEM');
+    out.owner('MT-07', T.mt07({ amount: p.amount, name: target.contactName, phone: formatPhone(target.contactPhone), what: hold.label }));
+    await hold.note(tx, 'Оплата надійшла після скасування — повернуто');
   };
-  if (ids.bookingId) await changeBooking(ids.bookingId, settle);
-  else await changeOrder(ids.orderId!, settle);
+  await hold.change(settle);
 }
 
 // ---------- ending holds (scheduled) ----------
 
-interface Held {
-  id: string;
-  holdExpiresAt: Date | null;
-  payments: { providerRef: string | null }[];
-}
-
-const lapsed = (t: { status: string; holdExpiresAt: Date | null }) => t.status === 'AWAITING_PAYMENT' && !!t.holdExpiresAt && t.holdExpiresAt < new Date();
-
 /** Asks the provider before canceling, so a payment whose callback never came isn't lost. */
-async function endHold(target: Held, cancel: () => Promise<unknown>) {
+async function endHold(target: OverdueHold) {
   try {
     for (const { providerRef } of target.payments) {
       if (!providerRef) continue;
@@ -180,7 +159,7 @@ async function endHold(target: Held, cancel: () => Promise<unknown>) {
       // Confirms a payment made in time; refunds a late one.
       if (r !== 'unreachable' && r?.status === 'success') await handlePaymentCallback(r);
     }
-    await cancel();
+    await target.cancel();
   } catch (e) {
     // AppError: it changed since it was listed (paid, or canceled by hand), so there is nothing to do.
     if (!(e instanceof AppError) || e.code === 'amount_mismatch') console.error('ending the hold failed', target.id, e);
@@ -189,13 +168,7 @@ async function endHold(target: Held, cancel: () => Promise<unknown>) {
 
 /** Unpaid bookings and orders are canceled once their hold ends (BR-28). */
 export async function expireHolds() {
-  const where = { status: 'AWAITING_PAYMENT', holdExpiresAt: { lt: new Date() } } as const;
-  const include = { payments: { where: { status: 'PENDING' } } } as const;
-  const bookings = await prisma.booking.findMany({ where, include });
-  const orders = await prisma.order.findMany({ where, include });
-  const opts = { actor: 'SYSTEM', reason: 'Не сплачено за 20 хвилин', onlyIf: lapsed } as const;
-  for (const b of bookings) await endHold(b, () => cancelBookingLines(b.id, 'ALL', { ...opts, refundOverride: false }));
-  for (const o of orders) await endHold(o, () => cancelOrder(o.id, 'ALL', opts));
+  for (const hold of await overdueHolds()) await endHold(hold);
 }
 
 /**

@@ -8,6 +8,7 @@
 | Costume | A children's costume for rent; each one is a single, unique item. |
 | Pieces | The parts that come with a costume, shown to customers. |
 | Booking | A customer reserving one or more costumes for a chosen day. |
+| Hold | The 20 minutes a booking or order is kept for its customer while payment is pending; if it ends unpaid, the booking or order is canceled. |
 | Booking fee | The amount per costume paid online when booking; the rest of the price is paid at pickup. |
 | Price | The full rental price, the same for all costumes. |
 | Deposit | Money left at pickup in case of damage or loss; returned if the costume comes back fine. Handled outside the system. |
