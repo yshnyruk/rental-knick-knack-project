@@ -8,6 +8,7 @@
 | Costume | A children's costume for rent; each one is a single, unique item. |
 | Pieces | The parts that come with a costume, shown to customers. |
 | Booking | A customer reserving one or more costumes for a chosen day. |
+| Hold | The 20 minutes a booking or order is kept for its customer while payment is pending; if it ends unpaid, the booking or order is canceled. |
 | Booking fee | The amount per costume paid online when booking; the rest of the price is paid at pickup. |
 | Price | The full rental price, the same for all costumes. |
 | Deposit | Money left at pickup in case of damage or loss; returned if the costume comes back fine. Handled outside the system. |
@@ -19,7 +20,7 @@
 | Contact details | The name, phone and email given for one booking or order. They stay as given for that booking or order. |
 | Account | A person who has proved they own an email by signing in with a code. It shows every booking and order whose contact details carry that email. |
 | Guest / Guest link | Someone booking or ordering without signing in / the private link that lets whoever holds it see and change one booking or order. |
-| Delivery charge | The cost of sending a parcel, calculated automatically from the items' weights and added to a post order. |
+| Delivery charge | The cost of sending a parcel, added to a post order. The owner sets a price for each weight band; the order's items' total weight picks the band. |
 | Cash on delivery | A post order paid in cash when the customer collects the parcel at the post office. |
 | Prepayment | For cash on delivery: an online payment covering delivery both ways, counted toward the total and kept by the owner if the parcel isn't collected. |
 | Returnable | A mark on a knick-knack showing it can be returned within 14 days. |

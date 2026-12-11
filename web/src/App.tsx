@@ -16,6 +16,10 @@ import { Loading } from './components/ui';
 // Owner admin and dev tools are separate chunks: customers never download them.
 const OwnerApp = lazy(() => import('./admin/OwnerApp').then((m) => ({ default: m.OwnerApp })));
 const DevPage = lazy(() => import('./dev/DevPage').then((m) => ({ default: m.DevPage })));
+const DevBankPage = lazy(() => import('./dev/DevPage').then((m) => ({ default: m.DevBankPage })));
+
+// /dev pages: always while developing; in a built app (browser tests) only when it was built with VITE_DEV_TOOLS=true.
+const DEV_TOOLS = import.meta.env.DEV || import.meta.env.VITE_DEV_TOOLS === 'true';
 
 export function App() {
   return (
@@ -46,7 +50,8 @@ export function App() {
       {/* owner admin O-01 … O-16 */}
       <Route path="/admin/*" element={<OwnerApp />} />
 
-      {import.meta.env.DEV && <Route path="/dev" element={<DevPage />} />}
+      {DEV_TOOLS && <Route path="/dev" element={<DevPage />} />}
+      {DEV_TOOLS && <Route path="/dev/bank/:invoiceId" element={<DevBankPage />} />}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
     </Suspense>

@@ -10,7 +10,7 @@ import { cart, contact } from '../lib/store';
 import { ContactFields, useContactForm, validateContact, type Errors } from './CheckoutPage';
 import { useCartItems } from './ItemsPages';
 import { ContactSheet } from './ContactSheet';
-import type { Fulfilment, OrderPaymentMethod as Method, OrderView, PostService as Service } from '../../../shared/wire.js';
+import type { Fulfilment, OrderPaymentMethod as Method, OrderView } from '../../../shared/wire.js';
 
 export type { OrderView };
 
@@ -30,7 +30,6 @@ export function OrderCheckoutPage() {
   const { loading, lines } = useCartItems();
   const { v, setV, signedIn } = useContactForm();
   const [fulfilment, setFulfilment] = useState<Fulfilment>('PICKUP');
-  const [service, setService] = useState<Service>('NOVA_POST');
   const [method, setMethod] = useState<Method>('ONLINE');
   const [city, setCity] = useState('');
   const [branch, setBranch] = useState('');
@@ -42,8 +41,8 @@ export function OrderCheckoutPage() {
 
   const valid = lines.filter((l) => l.item && l.item.stock > 0).map((l) => ({ itemId: l.id, quantity: Math.min(l.qty, l.item!.stock) }));
   const quote = useQuery({
-    queryKey: ['quote', valid, fulfilment, service],
-    queryFn: () => api.post<Quote>('/orders/quote', { lines: valid, fulfilment, postService: fulfilment === 'POST' ? service : null }),
+    queryKey: ['quote', valid, fulfilment],
+    queryFn: () => api.post<Quote>('/orders/quote', { lines: valid, fulfilment }),
     enabled: valid.length > 0,
   });
 
@@ -74,7 +73,6 @@ export function OrderCheckoutPage() {
       const r = await api.post<{ token: string; paymentId: string | null }>('/orders', {
         lines: valid,
         fulfilment,
-        postService: fulfilment === 'POST' ? service : null,
         paymentMethod: effMethod,
         city: fulfilment === 'POST' ? city : undefined,
         branch: fulfilment === 'POST' ? branch : undefined,
@@ -112,11 +110,7 @@ export function OrderCheckoutPage() {
 
       {fulfilment === 'POST' && (
         <section className="pad sec stack">
-          <div className="n-row-h" role="radiogroup" aria-label="Служба доставки">
-            {(Object.keys(POST_NAMES) as Service[]).map((s) => (
-              <button key={s} className={`n-chip n-glass ${service === s ? 'n-chip--selected' : ''}`} onClick={() => setService(s)} aria-pressed={service === s}>{POST_NAMES[s]}</button>
-            ))}
-          </div>
+          <p className="n-meta">Відправляємо Новою поштою, лише по Україні</p>
           <Field label="Місто" id="o-city" error={errors.city}><TextInput id="o-city" value={city} onChange={setCity} error={!!errors.city} placeholder="Наприклад, Львів" autoComplete="address-level2" /></Field>
           <Field label="Відділення або поштомат" id="o-branch" error={errors.branch}><TextInput id="o-branch" value={branch} onChange={setBranch} error={!!errors.branch} placeholder="Номер або адреса відділення" /></Field>
           <div className="row-set" style={{ paddingTop: 4 }}>

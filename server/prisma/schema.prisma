@@ -177,6 +177,8 @@ model Settings {
   contactTelegram String @default("")
   contactWhatsapp String @default("")
   contactEmail   String @default("")
+  // Delivery charge by weight, set by the owner in O-16: [{ upToGrams, price (kopecks) }] (domain/deliveryRates.ts)
+  deliveryRates  Json   @default("[{\"upToGrams\":500,\"price\":6000},{\"upToGrams\":1000,\"price\":7000},{\"upToGrams\":2000,\"price\":9500},{\"upToGrams\":5000,\"price\":11500},{\"upToGrams\":10000,\"price\":14500},{\"upToGrams\":20000,\"price\":18500},{\"upToGrams\":30000,\"price\":23000}]")
 }
 
 // ---------- Costume bookings ----------
@@ -522,20 +524,4 @@ model Message {
   toOwner   Boolean        @default(false)
   providerRef String?
   createdAt DateTime       @default(now())
-}
-
-// Mock post service state (stands in for Nova Post / Ukrposhta / Meest tracking)
-enum ParcelState {
-  IN_TRANSIT
-  AT_BRANCH
-  RECEIVED
-  RETURNING
-  RETURNED
-}
-
-model MockParcel {
-  trackingNumber String      @id
-  service        PostService
-  state          ParcelState @default(IN_TRANSIT)
-  updatedAt      DateTime    @updatedAt
 }

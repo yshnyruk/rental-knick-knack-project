@@ -58,7 +58,7 @@ Set them in `/opt/nazva/.env`, then run `docker compose up -d api`. If a key is 
 
 | Provider | What to get | Settings |
 |----------|-------------|----------|
-| **plata by mono** (payments, refunds) | monobank internet acquiring for the shop's account. Copy the merchant token from web.monobank.ua. | `PAYMENT_PROVIDER=plata`, `MONO_TOKEN` |
+| **plata by mono** (payments, refunds) | monobank internet acquiring for the shop's account. Copy the merchant token from web.monobank.ua. | `PAYMENT_PROVIDER=plata`, `MONO_TOKEN`, `MONO_MODE` (`test` or `live`: the API won't start without it) |
 | **SMTP** (every message: sign-in codes, customer messages, owner notifications) | Free: a Gmail account with 2-Step Verification and an [app password](https://myaccount.google.com/apppasswords); host `smtp.gmail.com`, port 587, user and From = that Gmail address (about 500 emails a day). With your own domain, any mail service works; set SPF/DKIM or mail lands in spam. | `EMAIL_PROVIDER=smtp`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, and `OWNER_EMAIL` (the owner's sign-in address) |
 
 **Test plata before going live.**

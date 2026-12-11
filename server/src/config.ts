@@ -13,6 +13,8 @@ export const config = {
   paymentProvider: (process.env.PAYMENT_PROVIDER ?? 'mock-plata').replace(/^mock-liqpay$/, 'mock-plata'),
   emailProvider: process.env.EMAIL_PROVIDER ?? 'mock',
   monoToken: process.env.MONO_TOKEN ?? '', // plata by mono merchant token
+  // Test and live tokens look alike, so the one who sets the token says which it is: 'test' moves no money.
+  monoMode: process.env.MONO_MODE ?? '',
   smtp: {
     host: process.env.SMTP_HOST ?? '',
     port: Number(process.env.SMTP_PORT ?? 587),
@@ -20,7 +22,6 @@ export const config = {
     pass: process.env.SMTP_PASS ?? '',
     from: process.env.SMTP_FROM ?? '',
   },
-  postProvider: process.env.POST_PROVIDER ?? 'mock',
   mockRefundFail: process.env.MOCK_REFUND_FAIL === 'true',
   devShowOtp: process.env.DEV_SHOW_OTP === 'true',
   isProd: process.env.NODE_ENV === 'production',
@@ -34,7 +35,14 @@ function need(when: boolean, names: string[]) {
   const missing = names.filter((n) => !process.env[n]);
   if (missing.length) throw new Error(`Missing env ${missing.join(', ')}`);
 }
-need(config.paymentProvider === 'plata', ['MONO_TOKEN']);
+need(config.paymentProvider === 'plata', ['MONO_TOKEN', 'MONO_MODE']);
+if (config.paymentProvider === 'plata' && config.monoMode !== 'test' && config.monoMode !== 'live') {
+  throw new Error('MONO_MODE must be test or live: say whether MONO_TOKEN can move real money');
+}
+// A live token needs monobank to reach the callback, so a local address would take money and never hear back.
+if (config.paymentProvider === 'plata' && config.monoMode === 'live' && !config.publicUrl.startsWith('https://')) {
+  throw new Error('MONO_MODE=live needs an https:// PUBLIC_URL that monobank can reach');
+}
 need(config.emailProvider === 'smtp', ['SMTP_HOST', 'SMTP_FROM']);
 // The owner signs in with a code sent to OWNER_EMAIL: production must name a real mailbox.
 need(config.isProd, ['OWNER_EMAIL']);
@@ -46,6 +54,11 @@ if (config.isProd) {
     throw new Error('CARD_ENCRYPTION_KEY must be a real 32-byte hex key in production (openssl rand -hex 32)');
   }
   if (!config.publicUrl.startsWith('https://')) throw new Error('PUBLIC_URL must be https:// in production');
+  if (config.paymentProvider === 'plata' && config.monoMode === 'test') console.warn('WARNING: production with a test MONO_TOKEN: no payment moves real money');
   const mocks = [config.paymentProvider, config.emailProvider].filter((p) => p.startsWith('mock'));
   if (mocks.length) console.warn(`WARNING: running in production with mock providers: ${mocks.join(', ')}`);
 }
+
+/** What the instance would do with money, for the line printed at startup. */
+export const paymentsDescription = () =>
+  config.paymentProvider === 'plata' ? `plata by mono, ${config.monoMode === 'live' ? 'LIVE token: real money moves' : 'test token: no money moves'}` : `${config.paymentProvider} (no money)`;

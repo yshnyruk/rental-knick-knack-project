@@ -21,8 +21,9 @@ export const T = {
     ` Переглянути чи змінити замовлення: ${p.link}`,
   mt04Booking: (p: { costumes: string; date: string; name: string; phone: string }) =>
     `Нове бронювання: ${p.costumes} на ${p.date} — ${p.name}, ${p.phone}`,
-  mt04Order: (p: { number: number; items: string; mode: string; name: string; phone: string }) =>
-    `Нове замовлення №${p.number}: ${p.items}, ${p.mode} — ${p.name}, ${p.phone}`,
+  mt04Order: (p: { number: number; items: string; mode: string; name: string; phone: string; delivery?: { service: string; branch: string; recipient: string | null } }) =>
+    `Нове замовлення №${p.number}: ${p.items}, ${p.mode} — ${p.name}, ${p.phone}` +
+    (p.delivery ? `. Надіслати: ${p.delivery.service}, ${p.delivery.branch}; отримувач ${p.delivery.recipient ?? 'той самий'}` : ''),
   mt05: (p: { name: string; what: string; refund: number; link: string }) =>
     `Вітаємо, ${p.name}! Скасування підтверджено: ${p.what}. ` +
     (p.refund > 0 ? `Повернемо ${formatUah(p.refund)} грн на вашу картку.` : 'Повернення коштів не передбачено.') +

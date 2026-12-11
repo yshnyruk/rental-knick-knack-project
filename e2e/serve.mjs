@@ -22,6 +22,7 @@ const env = {
   PORT: '3100',
   PUBLIC_URL: WEB,
   PAYMENT_PROVIDER: 'mock-plata',
+  VITE_DEV_TOOLS: 'true', // the fake bank's page is part of the built app here
   EMAIL_PROVIDER: 'mock',
   OWNER_EMAIL: 'owner@example.com',
   DEV_SHOW_OTP: 'true',

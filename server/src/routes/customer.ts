@@ -71,10 +71,9 @@ export async function customerRoutes(app: FastifyInstance) {
 
   // ---------- orders ----------
   const lineSchema = z.object({ itemId: z.string(), quantity: z.number().int().min(1).max(99) });
-  const postService = z.enum(['NOVA_POST', 'UKRPOSHTA', 'MEEST']).nullish();
 
   app.post('/orders/quote', { config: { guard: 'readOnly' } }, async (req) => {
-    const q = z.object({ lines: z.array(lineSchema).min(1).max(50), fulfilment: z.enum(['PICKUP', 'POST']), postService }).parse(req.body);
+    const q = z.object({ lines: z.array(lineSchema).min(1).max(50), fulfilment: z.enum(['PICKUP', 'POST']) }).parse(req.body);
     const r = await quote(prisma, q);
     return {
       itemsTotal: r.itemsTotal,
@@ -91,7 +90,6 @@ export async function customerRoutes(app: FastifyInstance) {
       .object({
         lines: z.array(lineSchema).min(1).max(50),
         fulfilment: z.enum(['PICKUP', 'POST']),
-        postService,
         paymentMethod: z.enum(['ONLINE', 'CASH_ON_PICKUP', 'CASH_ON_DELIVERY']),
         city: z.string().max(100).optional(),
         branch: z.string().max(200).optional(),
@@ -145,7 +143,7 @@ export async function customerRoutes(app: FastifyInstance) {
         // Only photos uploaded for a return, never catalogue photos or arbitrary paths.
         photoPaths: z.array(z.string().regex(/^\/uploads\/returns\/[0-9a-f-]{36}\.(jpg|png|webp|heic)$/)).max(6).optional(),
         returnMethod: z.enum(['POST', 'IN_PERSON']),
-        postService,
+        postService: z.enum(['NOVA_POST', 'UKRPOSHTA', 'MEEST']).nullish(),
         cashRefundMethod: z.enum(['CARD_TRANSFER', 'CASH']).nullish(),
         cardNumber: z.string().max(30).nullish(),
       })

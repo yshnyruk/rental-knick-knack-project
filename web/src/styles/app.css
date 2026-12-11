@@ -120,3 +120,54 @@ img { display: block; max-width: 100%; }
 .resend { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; margin-top: -8px; }
 .resend__btn { background: none; border: 0; padding: 0; min-height: 44px; font: 600 13px/18px var(--font-sans); color: var(--burgundy); cursor: pointer; }
 .resend__btn:disabled { opacity: .5; cursor: default; }
+
+/* ---------- no sideways scrolling ----------
+   Long words, emails, addresses and wide form controls wrap or shrink instead of widening the page. */
+html, body { max-width: 100%; }
+body { overflow-x: clip; }
+.app { overflow-wrap: anywhere; }
+.kv > *, .info > *, .note > *, .radio > *, .n-listrow > *, .between > *, .row > *, .n-row-h > *, .grid2 > *, .task > * { min-width: 0; }
+.n-field, .n-input, .card, .n-sheet { max-width: 100%; }
+.n-input input, .n-input select, .n-input textarea { min-width: 0; max-width: 100%; }
+.kv b { white-space: normal; text-align: right; }
+.app img, .app video, .app table, .app pre { max-width: 100%; }
+
+/* ---------- desktop (customer site) ----------
+   Phones keep the one-column layout above. From 900px the tab bar becomes a floating bar at the top of the
+   window, the catalogue and detail pages use the width, and forms stay in a readable column. */
+@media (min-width: 900px) {
+  body:not(:has(.owner-shell)) .app { max-width: 720px; }
+  body:not(:has(.owner-shell)) .app--wide { max-width: 1240px; }
+  body:not(:has(.owner-shell)) .app--wide .n-bento { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); }
+  body:not(:has(.owner-shell)) .app--detail { max-width: 1120px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--space-10); align-content: start; }
+  .app--detail > * { grid-column: 2; }
+  .app--detail > .n-topbar { grid-column: 1 / -1; }
+  .app--detail > .detail-photo { grid-column: 1; grid-row: 2 / span 12; position: sticky; top: var(--space-4); height: min(640px, calc(100dvh - 2 * var(--space-4))) !important; border-radius: var(--radius-card); overflow: hidden; }
+  .app--detail > .fixed-bottom { position: sticky; bottom: var(--space-4); left: auto; right: auto; padding: 0; }
+  .app--detail > .fixed-bottom > * { margin: 0; max-width: none; }
+  .app--detail { padding-bottom: var(--space-10); }
+
+  /* the tab bar, at the top */
+  body:not(:has(.owner-shell)) .fixed-bottom:has(> .n-tabbar) { top: var(--space-4); bottom: auto; display: flex; justify-content: center; padding: 0; }
+  .fixed-bottom > .n-tabbar { width: 480px; max-width: calc(100% - 32px); margin: 0; }
+  body:has(.fixed-bottom > .n-tabbar):not(:has(.owner-shell)) .app { padding-top: 92px; padding-bottom: var(--space-10); }
+  /* the bar's own page title bar would repeat the window's top: it stays below the tab bar */
+  body:has(.fixed-bottom > .n-tabbar) .app > .n-topbar.sticky { top: 92px; }
+
+  /* sheets are dialogs, not drawers */
+  .sheet-root { align-items: center; }
+  .sheet-root .n-sheet { border-radius: var(--radius-sheet); max-width: 520px; }
+}
+
+/* Costume pieces (C-04 "У комплекті"): a long name wraps inside its chip instead of widening the page. */
+.n-chip--piece { height: auto; min-height: 32px; max-width: 100%; padding-top: 6px; padding-bottom: 6px; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+
+/* Delivery rates editor (O-16): kg, price and a remove button on one line. */
+.rate-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; gap: var(--space-2); align-items: end; }
+.rate-row__gap { width: 44px; }
+
+/* Cover preview in the photo manager (O-12, O-14): real tile styles at a smaller scale. */
+.crop-preview { display: flex; gap: var(--space-3); overflow-x: auto; padding-bottom: var(--space-2); align-items: flex-start; scrollbar-width: thin; }
+.crop-preview figure { margin: 0; flex: none; display: flex; flex-direction: column; gap: 4px; }
+.crop-box { overflow: hidden; position: relative; border-radius: calc(var(--radius-card) * .6); }
+.crop-box .n-tile { pointer-events: none; }

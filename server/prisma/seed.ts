@@ -12,7 +12,6 @@ export async function seed(prisma: PrismaClient) {
   await prisma.$transaction([
     prisma.changeLog.deleteMany(),
     prisma.message.deleteMany(),
-    prisma.mockParcel.deleteMany(),
     prisma.refund.deleteMany(),
     prisma.returnLine.deleteMany(),
     prisma.returnRequest.deleteMany(),

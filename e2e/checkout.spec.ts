@@ -30,6 +30,8 @@ test('a booking goes to payment, and paying confirms it', async ({ page }) => {
   await page.getByRole('button', { name: /^Сплатити/ }).click();
   await expect(page).toHaveURL(/\/pay\//);
   await page.getByRole('button', { name: /^Сплатити/ }).click();
+  await expect(page).toHaveURL(/\/dev\/bank\//); // the fake bank's page
+  await page.getByRole('button', { name: 'Оплатити', exact: true }).click();
   await expect(page).toHaveURL(/\/b\/[^/]+\/time/);
 });
 
@@ -39,6 +41,8 @@ test('an online order goes to payment, and paying confirms it', async ({ page })
   await page.getByRole('button', { name: /^Сплатити/ }).click();
   await expect(page).toHaveURL(/\/pay\//);
   await page.getByRole('button', { name: /^Сплатити/ }).click();
+  await expect(page).toHaveURL(/\/dev\/bank\//);
+  await page.getByRole('button', { name: 'Оплатити', exact: true }).click();
   await expect(page).toHaveURL(/\/o\/[^/]+\/confirmed/);
 });
 

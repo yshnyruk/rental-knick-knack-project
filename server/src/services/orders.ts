@@ -1,11 +1,10 @@
-import type { Actor, Order, PostService, RefundReason } from '@prisma/client';
+import type { Actor, Order, RefundReason } from '@prisma/client';
 import { prisma, type Tx } from '../db.js';
 import { AppError, badRequest, conflict } from '../lib/errors.js';
 import { newPaymentId, randomToken } from '../lib/crypto.js';
 import { formatPhone } from '../lib/phone.js';
 import { now, pickupDeadline, kyiv } from '../lib/time.js';
-import { post, POST_SERVICE_NAMES } from '../integrations/post/index.js';
-import { MAX_PARCEL_GRAMS } from '../integrations/post/rates.js';
+import { deliveryCharge, MAX_PARCEL_GRAMS, parseRates, POST_SERVICE_NAMES } from '../domain/deliveryRates.js';
 import {
   amountDueOnline,
   activeQty,
@@ -49,7 +48,6 @@ const PAYMENT_TEXT = { ONLINE: 'оплачено онлайн', CASH_ON_PICKUP: 
 export interface QuoteInput {
   lines: { itemId: string; quantity: number }[];
   fulfilment: 'PICKUP' | 'POST';
-  postService?: PostService | null;
 }
 
 export async function quote(db: Tx | typeof prisma, q: QuoteInput) {
@@ -66,9 +64,8 @@ export async function quote(db: Tx | typeof prisma, q: QuoteInput) {
   const weight = lines.reduce((s, l) => s + l.item.weightGrams * l.quantity, 0);
   let delivery = 0;
   if (q.fulfilment === 'POST') {
-    if (!q.postService) throw badRequest('Оберіть службу доставки', { field: 'postService' });
     if (weight > MAX_PARCEL_GRAMS) throw badRequest('Посилка важча за 30 кг — розділіть замовлення');
-    delivery = post.rate(q.postService, weight);
+    delivery = deliveryCharge(parseRates((await getSettings(db)).deliveryRates), weight);
   }
   return {
     lines,
@@ -129,7 +126,7 @@ export async function createOrder(input: CreateOrderInput) {
         ...contact,
         status: placedNow ? 'PLACED' : 'AWAITING_PAYMENT',
         fulfilment: input.fulfilment,
-        postService: input.fulfilment === 'POST' ? input.postService : null,
+        postService: input.fulfilment === 'POST' ? 'NOVA_POST' : null,
         city: input.city?.trim() || null,
         branch: input.branch?.trim() || null,
         recipientName: input.recipientName?.trim() || contact.contactName,
@@ -193,6 +190,16 @@ async function queuePlaced(tx: Tx, o: FullOrder, out: Outbox) {
       mode: o.fulfilment === 'PICKUP' ? 'самовивіз' : 'доставка',
       name: o.contactName,
       phone: formatPhone(o.contactPhone),
+      // The owner sends the parcel herself, so she gets the address and who collects it (FR-18).
+      ...(o.fulfilment === 'POST'
+        ? {
+            delivery: {
+              service: POST_SERVICE_NAMES[o.postService ?? 'NOVA_POST'],
+              branch: `${o.city}, ${o.branch}`,
+              recipient: o.recipientName ? `${o.recipientName}, ${formatPhone(o.recipientPhone ?? '')}` : null,
+            },
+          }
+        : {}),
     }),
   );
 }
@@ -241,8 +248,8 @@ export async function cancelOrder(orderId: string, cancel: Record<string, number
     }
     const unpaid = o.status === 'AWAITING_PAYMENT';
     const state = moneyState(o);
-    const svc = o.postService;
-    const outcome = cancelLines(unpaid ? { ...state, paymentMethod: 'CASH_ON_PICKUP' } : state, cancel, (w) => (svc ? post.rate(svc, w) : 0));
+    const rates = parseRates((await getSettings(tx)).deliveryRates);
+    const outcome = cancelLines(unpaid ? { ...state, paymentMethod: 'CASH_ON_PICKUP' } : state, cancel, (w) => (o.fulfilment === 'POST' ? deliveryCharge(rates, w) : 0));
 
     // A payment that has started keeps its amount (BR-54), so an unpaid order can't shrink.
     if (unpaid && !outcome.wholeOrder) throw conflict('unpaid_partial', 'Спочатку сплатіть замовлення або скасуйте його повністю.');
@@ -306,14 +313,21 @@ export async function markCollected(orderId: string) {
 export async function markSent(orderId: string, trackingNumber: string) {
   const ttn = trackingNumber.replace(/\s/g, '');
   if (!/^[A-Za-z0-9]{6,30}$/.test(ttn)) throw badRequest('Вкажіть номер для відстеження', { field: 'trackingNumber' });
-  const o = await changeOrder(orderId, async (o, tx) => {
+  await changeOrder(orderId, async (o, tx) => {
     if (o.fulfilment !== 'POST' || o.status !== 'PLACED') throw conflict('bad_status', 'Це замовлення не чекає на відправлення');
     await tx.order.update({ where: { id: o.id }, data: { status: 'SENT', sentAt: new Date(), trackingNumber: ttn } });
     await log(tx, 'ORDER', o.id, 'Надіслано', 'OWNER', { details: `ТТН ${ttn}` });
-    return o;
   });
   // The post service sends the customer the tracking number itself; the shop sends no shipping notice (BR-13).
-  await post.registerParcel(o.postService!, ttn);
+}
+
+/** The customer collected the parcel, which only the owner can know now that nothing follows the parcel for her (FR-43). */
+export async function markReceived(orderId: string) {
+  return changeOrder(orderId, async (o, tx) => {
+    if (o.fulfilment !== 'POST' || o.status !== 'SENT') throw conflict('bad_status', 'Позначити отриманою можна лише надіслану посилку');
+    await tx.order.update({ where: { id: o.id }, data: { status: 'RECEIVED', receivedAt: new Date() } });
+    await log(tx, 'ORDER', o.id, 'Отримано', 'OWNER');
+  });
 }
 
 /** Parcel never collected came back (BR-47). */
@@ -360,23 +374,6 @@ export async function cancelUncollectedPickups() {
   });
   const isUncollected = (o: FullOrder) => o.status === 'PLACED' && o.fulfilment === 'PICKUP' && !!o.pickupDeadline && o.pickupDeadline < new Date();
   return cancelDue(due, 'Не забрали протягом 3 днів', isUncollected, 'PICKUP_EXPIRED');
-}
-
-/** Orders become received when tracking shows the customer collected the parcel (FR-43). */
-export async function pollTracking() {
-  const sent = await prisma.order.findMany({ where: { status: 'SENT', trackingNumber: { not: null } } });
-  for (const { id, trackingNumber } of sent) {
-    try {
-      if ((await post.status(trackingNumber!)) !== 'RECEIVED') continue;
-      await changeOrder(id, async (o, tx) => {
-        if (o.status !== 'SENT' || o.trackingNumber !== trackingNumber) return;
-        await tx.order.update({ where: { id }, data: { status: 'RECEIVED', receivedAt: new Date() } });
-        await log(tx, 'ORDER', id, 'Отримано', 'SYSTEM', { details: 'за даними відстеження' });
-      });
-    } catch (e) {
-      console.error('tracking check failed for order', id, e);
-    }
-  }
 }
 
 export { totalWeight };

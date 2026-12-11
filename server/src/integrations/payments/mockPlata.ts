@@ -1,35 +1,27 @@
-import { generateKeyPairSync, sign } from 'node:crypto';
 import { config } from '../../config.js';
-import { toResult, verifyBody } from './plataProtocol.js';
+import { createFakeBank } from './fakeBank.js';
+import { createPlata } from './plata.js';
 import type { PaymentProvider } from './types.js';
 
 /**
- * Mock of plata by mono with the real callback format (see plataProtocol.ts). There is no hosted page:
- * C-06 asks /api/dev/plata/pay to simulate the bank, which sends a signed callback exactly as monobank would.
+ * Development and test provider: the real plata adapter talking to a fake monobank (fakeBank.ts), so the
+ * adapter's own code runs everywhere. The hosted page is /dev/bank/:invoice, where you play the customer;
+ * the dev routes then deliver the bank's signed callback.
  */
-const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+export const bank = createFakeBank({
+  pageUrl: (invoiceId) => `${config.publicUrl}/dev/bank/${invoiceId}`,
+  refundMode: config.mockRefundFail ? 'declined' : 'ok',
+});
 
-export function encodeCallback(payload: Record<string, unknown>) {
-  const body = Buffer.from(JSON.stringify(payload));
-  return { body, signature: sign('sha256', body, privateKey).toString('base64') };
-}
+export const encodeCallback = bank.encodeCallback;
+
+const plata = createPlata({ token: 'mock-token', fetch: bank.fetch });
 
 export const mockPlata: PaymentProvider = {
+  ...plata,
   name: 'mock-plata',
-  async createCheckout() {
-    return { providerRef: null, checkout: { mode: 'mock' } };
-  },
-  async withdrawCheckout() {},
   async parseCallback(body, signature) {
     if (config.isProd) throw new Error('mock-plata callbacks are refused in production');
-    if (!verifyBody(publicKey, body, signature)) throw new Error('Bad Plata signature');
-    return toResult(JSON.parse(body.toString('utf8')));
-  },
-  async fetchStatus() {
-    return null; // the mock bank answers synchronously; there is never a lost callback
-  },
-  async refund() {
-    if (config.mockRefundFail) return { state: 'failed', error: 'mock: refund declined' };
-    return { state: 'done' };
+    return plata.parseCallback(body, signature);
   },
 };

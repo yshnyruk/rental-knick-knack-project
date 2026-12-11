@@ -122,7 +122,7 @@ A → [03-actors-and-users.md](03-actors-and-users.md), BR → [06-business-rule
   - Pickup: marks the order collected.
   - Post:
     1. Sends the parcel and marks it sent.
-    2. The order becomes received when tracking shows the customer collected it.
+    2. Marks the order received once the customer has collected the parcel.
     3. If the parcel comes back uncollected, marks it returned (keeping the prepayment for cash on delivery).
 - **Related:** FR-43, FR-56, FR-60, BR-33, BR-36, BR-47, BR-53
 - **Source:** Owner; PM suggestion, accepted by owner

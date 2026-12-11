@@ -50,7 +50,7 @@ export async function walk() {
       if (!String(e).includes('costume_taken') || ahead > 55) throw e;
     }
   }
-  await api('POST', '/dev/plata/pay', { body: { paymentId: booking.paymentId, outcome: 'success' } });
+  await api('POST', '/dev/bank/pay', { body: { paymentId: booking.paymentId, scenario: 'pay' } });
   const order = (await api('POST', '/orders', {
     body: { lines: [{ itemId: items[0].id, quantity: 1 }], fulfilment: 'PICKUP', paymentMethod: 'CASH_ON_PICKUP', customer },
   })).json;

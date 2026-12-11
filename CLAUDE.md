@@ -15,11 +15,11 @@ server/                 Fastify API (TypeScript, ESM, Prisma 6)
   prisma/schema.prisma  data model (E-01…E-11); money in kopecks (Int); booking days are "YYYY-MM-DD" strings in Kyiv time
   prisma/seed.ts        demo data from the design; exports seed() for tests
   src/domain/           pure rules, no I/O (orderMoney.ts: cancellations, COD prepayment, refunds)
-  src/services/         business logic: bookings, orders, returns, payments, refunds, messages (MT texts), auth, history
-  src/integrations/     ports, mocks and real adapters: payments (plata by mono), messaging (email only: SMTP), post (Nova Post-shaped mock), storage (local disk). Picked by PAYMENT_PROVIDER / EMAIL_PROVIDER
+  src/services/         business logic: bookings, orders, holds (what payments sees of a booking or order), returns, payments, refunds, messages (MT texts), auth, history
+  src/integrations/     ports, mocks and real adapters: payments (plata by mono; the mock is the real adapter on a fake bank, `fakeBank.ts`, page at /dev/bank), messaging (email only: SMTP), storage (local disk). Picked by PAYMENT_PROVIDER / EMAIL_PROVIDER. No post-service integration: the owner ships by hand and the delivery charge is her price table (`domain/deliveryRates.ts`)
   src/routes/           public.ts (catalog), customer.ts (token links), auth.ts, admin.ts (owner only), dev.ts (mock bank, outbox, parcels; not in prod)
-  src/jobs/scheduler.ts in-process, idempotent: hold expiry, refund retries, no-shows, 3-day pickup expiry, tracking poll
-  test/*.test.ts        unit; test/*.int.test.ts integration (real DB "nazva_test")
+  src/jobs/scheduler.ts in-process, idempotent: hold expiry, refund retries, no-shows, 3-day pickup expiry
+  test/*.test.ts        unit; test/*.int.test.ts integration, one file per flow on test/harness.ts (real DB "nazva_test")
 shared/wire.d.ts        types of what the API sends and the web reads; add response fields and statuses here
 deploy/                 production: compose (Caddy + api + Postgres), deploy/backup/restore scripts, VPS bootstrap; see deploy/README.md
 Dockerfile              targets `api` (migrates on start) and `web` (Caddy + static build)
@@ -36,6 +36,7 @@ web/                    React 19 + Vite + React Router 7 + TanStack Query
 npm run db:up && npm run db:migrate && npm run db:seed   # Postgres in Docker, schema, demo data
 npm run dev                  # API :3100 + web :5173 (Vite proxies /api and /uploads)
 npm test                     # unit
+npm run test:plata -w server # payment contract against real monobank: needs MONO_TEST_TOKEN (a TEST token), you pay one invoice by hand. The same contract runs against the fake bank in `npm test`
 npm run test:int -w server   # integration; creates and migrates DB nazva_test itself (needs db:up)
 npm run typecheck            # server + web
 npm run e2e                  # browser tests (e2e/): checkout, and every page opened directly; own DB nazva_e2e; once: npx playwright install chromium; stop `npm run dev` first
@@ -61,7 +62,7 @@ npm run e2e:serve            # that same app, for looking at by hand; then `node
 - Some writes are allowed in one module only (locked changes, stock, refunds, invoices): `server/test/architecture.test.ts` says which and why.
 - Customer pages are reached by unguessable access tokens (`/b/:token`, `/o/:token`), which serve as the guest link. Admin routes require the OWNER session; the owner signs in with `OWNER_EMAIL` + one-time code.
 - **The GitHub repository is public.** In commits, pull requests, test names and docs, describe a fix for a live security or money flaw without a recipe for exploiting it.
-- New business rule → put the pure part in `src/domain/`, unit-test it, and cover the flow in `test/flows.int.test.ts`.
+- New business rule → put the pure part in `src/domain/`, unit-test it, and cover the flow in the `test/<flow>.int.test.ts` it belongs to (bookings, orders, payments, refunds, access, returns, screens, concurrency); they share `test/harness.ts` (`setupFlows()`, `call`, `book`, `pay`, `ownerCookie`).
 
 ## Decisions already made
 
