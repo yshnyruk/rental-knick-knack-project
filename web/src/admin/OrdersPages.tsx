@@ -136,7 +136,7 @@ export function OwnerOrderPage() {
           <div className="card">
             <p className="n-label" style={{ margin: '0 0 6px' }}>Номер для відстеження</p>
             <p className="title-sm" style={{ margin: 0, fontSize: 18 }}>{o.trackingNumber}</p>
-            <p className="n-meta" style={{ margin: '6px 0 0' }}>«Отримано» позначиться автоматично з відстеження</p>
+            <p className="n-meta" style={{ margin: '6px 0 0' }}>Коли клієнт забере посилку, натисніть «Клієнт отримав»</p>
           </div>
         </section>
       )}

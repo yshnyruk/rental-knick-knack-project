@@ -161,3 +161,13 @@ body { overflow-x: clip; }
 
 /* Costume pieces (C-04 "У комплекті"): a long name wraps inside its chip instead of widening the page. */
 .n-chip--piece { height: auto; min-height: 32px; max-width: 100%; padding-top: 6px; padding-bottom: 6px; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+
+/* Delivery rates editor (O-16): kg, price and a remove button on one line. */
+.rate-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; gap: var(--space-2); align-items: end; }
+.rate-row__gap { width: 44px; }
+
+/* Cover preview in the photo manager (O-12, O-14): real tile styles at a smaller scale. */
+.crop-preview { display: flex; gap: var(--space-3); overflow-x: auto; padding-bottom: var(--space-2); align-items: flex-start; scrollbar-width: thin; }
+.crop-preview figure { margin: 0; flex: none; display: flex; flex-direction: column; gap: 4px; }
+.crop-box { overflow: hidden; position: relative; border-radius: calc(var(--radius-card) * .6); }
+.crop-box .n-tile { pointer-events: none; }

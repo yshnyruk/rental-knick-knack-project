@@ -29,6 +29,8 @@ Choices made with the user that the other documents don't carry, newest facts in
 
 - **Delivery** (2026-12-11): the owner sends every parcel herself by Nova Post, so the shop has no post-service integration (the mock, its tariff table, the `MockParcel` table, `POST_PROVIDER` and the tracking job are gone). Checkout offers Нова пошта only (old orders keep their service; the return form still lets a customer name any). The **delivery charge is the owner's price list by weight band**, edited in O-16 (`Settings.deliveryRates`, starting from the old example tariff; last band is 30 kg, heavier parcels are refused). A partial cancel recalculates the charge with the table as it is then. When an order is placed (post online: when paid) the owner's MT-04 email carries the post service, city and branch, and who collects the parcel, so she can send it. She marks it sent with the tracking number (Nova Post sends that to the customer, so MT-03 is unchanged), and marks it **received by hand** when the customer has collected it; the 14-day return window starts then (BR-27). FR-43 and BP-05 step 6 changed accordingly.
 
+- **Cover preview** (2026-12-11): the photo editors (O-12, O-14) show the first photo on the catalogue's real tile styles (small, wide and large tiles on a phone, a small tile on a computer, and the item page), so the owner sees how it is cropped from the centre. Photos are not cropped or edited on upload.
+
 ## Defaults chosen during the build (change if the user disagrees)
 
 - New pickup/return times apply to existing bookings too (UC-08); only amounts are snapshotted per booking (BR-18).

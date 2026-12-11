@@ -102,8 +102,10 @@ function usePreviews(files: File[]) {
  * Saved record (id set): photos upload, reorder and delete right away.
  * New record (id null): picked files wait in `pending` and are uploaded by the editor right after the first save.
  */
-function PhotoManager({ kind, id, photos, onChange, pending, onPending }: {
+function PhotoManager({ kind, id, name, photos, onChange, pending, onPending }: {
   kind: 'costumes' | 'items';
+  /** the name being typed, shown on the preview tiles */
+  name: string;
   id: string | null;
   photos: { id: string; url: string }[];
   onChange: () => void;
@@ -166,7 +168,54 @@ function PhotoManager({ kind, id, photos, onChange, pending, onPending }: {
       </div>
       <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
       {slots.length > 1 && <span className="n-field__hint">Перетягніть або змініть порядок стрілками</span>}
+      {slots[0]?.url && <CoverPreview url={slots[0].url} name={name} kind={kind} />}
       {!saved && slots.length > 0 && <span className="n-field__hint">Фото завантажаться, коли ви збережете</span>}
+    </div>
+  );
+}
+
+/**
+ * How the cover (first photo) is cut on the shop's tiles: the same tile styles as the catalogue, at its real sizes,
+ * shown smaller. A photo fills its frame and is cropped from the centre, so what matters must be in the middle.
+ */
+const FRAMES: { label: string; w: number; h: number; cls: string }[] = [
+  { label: 'Мала · телефон', w: 173, h: 228, cls: '' },
+  { label: 'Широка · телефон', w: 358, h: 228, cls: 'n-tile--2x1' },
+  { label: 'Велика · телефон', w: 358, h: 468, cls: 'n-tile--2x2' },
+  { label: 'Мала · комп’ютер', w: 290, h: 228, cls: '' },
+];
+const PREVIEW_SCALE = 0.6;
+
+function CoverPreview({ url, name, kind }: { url: string; name: string; kind: 'costumes' | 'items' }) {
+  const detail = { label: 'Сторінка', w: 360, h: kind === 'costumes' ? 440 : 400 };
+  return (
+    <div className="stack" style={{ gap: 8, marginTop: 8 }}>
+      <span className="n-field__label">Так обкладинка виглядатиме в каталозі</span>
+      <div className="crop-preview">
+        {FRAMES.map((f) => (
+          <figure key={f.label}>
+            <div className="crop-box" style={{ width: f.w * PREVIEW_SCALE, height: f.h * PREVIEW_SCALE }}>
+              <div className={`n-tile ${f.cls}`} style={{ width: f.w, height: f.h, transform: `scale(${PREVIEW_SCALE})`, transformOrigin: 'top left' }} aria-hidden="true">
+                <Photo src={url} className="n-tile__photo" />
+                <div className="n-tile__body">
+                  <p className="n-tile__name">{name.trim() || 'Назва'}</p>
+                  <p className="n-tile__line">&nbsp;</p>
+                </div>
+              </div>
+            </div>
+            <figcaption className="n-meta">{f.label}</figcaption>
+          </figure>
+        ))}
+        <figure>
+          <div className="crop-box" style={{ width: detail.w * PREVIEW_SCALE, height: detail.h * PREVIEW_SCALE }}>
+            <div style={{ width: detail.w, height: detail.h, transform: `scale(${PREVIEW_SCALE})`, transformOrigin: 'top left' }} aria-hidden="true">
+              <Photo src={url} style={{ width: '100%', height: '100%' }} />
+            </div>
+          </div>
+          <figcaption className="n-meta">{detail.label}</figcaption>
+        </figure>
+      </div>
+      <span className="n-field__hint">Фото заповнює рамку й обрізається по краях: важливе тримайте посередині</span>
     </div>
   );
 }
@@ -251,7 +300,7 @@ export function CostumeEditorPage() {
     <main className="app app--bar">
       <TopBar back="/admin/catalog" title={isNew ? 'Новий костюм' : 'Костюм'} right={c ? <span className={`n-pill n-pill--${COSTUME_STATUS[c.status][1]}`}>{COSTUME_STATUS[c.status][0]}</span> : undefined} />
       <section className="pad sec stack">
-        <PhotoManager kind="costumes" id={isNew ? null : rawId!} photos={c?.photos ?? []} onChange={() => qc.invalidateQueries({ queryKey: ['admin', 'costume', rawId] })} pending={pendingPhotos} onPending={setPendingPhotos} />
+        <PhotoManager kind="costumes" name={f.name} id={isNew ? null : rawId!} photos={c?.photos ?? []} onChange={() => qc.invalidateQueries({ queryKey: ['admin', 'costume', rawId] })} pending={pendingPhotos} onPending={setPendingPhotos} />
         <Field label="Назва" id="c-n" error={errors.name}><TextInput id="c-n" value={f.name} onChange={(name) => setF({ ...f, name })} error={!!errors.name} /></Field>
         <Field label="Опис" id="c-d"><div className="n-input n-input--area"><textarea id="c-d" rows={4} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></div></Field>
         <CategoryPicker set="COSTUME" value={f.categoryIds} onChange={(categoryIds) => setF({ ...f, categoryIds })} />
@@ -443,7 +492,7 @@ export function ItemEditorPage() {
     <main className="app app--bar">
       <TopBar back="/admin/catalog?tab=items" title={isNew ? 'Новий виріб' : 'Виріб'} />
       <section className="pad sec stack">
-        <PhotoManager kind="items" id={isNew ? null : rawId!} photos={q.data?.photos ?? []} onChange={() => qc.invalidateQueries({ queryKey: ['admin', 'item', rawId] })} pending={pendingPhotos} onPending={setPendingPhotos} />
+        <PhotoManager kind="items" name={f.name} id={isNew ? null : rawId!} photos={q.data?.photos ?? []} onChange={() => qc.invalidateQueries({ queryKey: ['admin', 'item', rawId] })} pending={pendingPhotos} onPending={setPendingPhotos} />
         <Field label="Назва" id="i-n" error={errors.name}><TextInput id="i-n" value={f.name} onChange={(name) => setF({ ...f, name })} error={!!errors.name} /></Field>
         <Field label="Опис" id="i-d"><div className="n-input n-input--area"><textarea id="i-d" rows={3} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></div></Field>
         <CategoryPicker set="ITEM" value={f.categoryIds} onChange={(categoryIds) => setF({ ...f, categoryIds })} />
