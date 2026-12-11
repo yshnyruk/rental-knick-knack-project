@@ -45,7 +45,7 @@ npm run e2e:serve            # that same app, for looking at by hand; then `node
 
 - Run `npm ci` before anything: without `node_modules`, `npx prisma` downloads another major version.
 - The API runs on **3100**, because port 3000 is taken by VS Code Live Preview on this machine.
-- Browser checks use the user's own browser, Dia, through `e2e/dia.mjs`; the user switches its remote debugging on. Don't download Chromium.
+- Browser checks run in the background: `e2e/dia.mjs` drives a headless Dia (no window, no setup). Attach to the user's own Dia only when they ask (`DIA_ATTACH=1`). Open files for the user with `open -g`, which keeps their desktop as it is. Use Dia's engine (Chromium is not downloaded).
 - Prisma is pinned to **6.x** (classic client, no driver adapters); TypeScript to 5.9. Web and root must share one Vite major version, or the plugin types clash.
 - npm 11 blocks install scripts; Prisma engines download on `prisma generate` anyway.
 - Production: one VPS, Docker Compose, deploy on push to `main` (deploy/README.md). Exactly one API instance (in-process jobs, local uploads). The API creates the Settings row on start (`ensureSettings`); the seed refuses `NODE_ENV=production`. `config.ts` refuses to start in production with `DEV_SHOW_OTP=true`, a zero card key, or a non-https `PUBLIC_URL`.
