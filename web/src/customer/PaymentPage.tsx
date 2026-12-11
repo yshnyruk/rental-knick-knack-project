@@ -14,8 +14,7 @@ const CONFIRM_WAIT_MS = 60_000;
  * C-06 payment. Card details are entered on monobank's hosted page ("plata by mono", NFR-08), never here.
  * One button: the hosted page offers card, monobank, Apple Pay and Google Pay, and can't be limited to one.
  * monobank sends the customer back with ?returned=1, and the page waits for the confirmation
- * (asking the server to check with monobank). With the mock provider (development) the button
- * asks the dev API to simulate the bank instead.
+ * (asking the server to check with monobank). In development the "bank" is the fake one at /dev/bank/:invoice.
  */
 export function PaymentPage() {
   const { id } = useParams();
@@ -55,20 +54,12 @@ export function PaymentPage() {
   const bankTimedOut = waitingForBank && Date.now() - returnedAt >= CONFIRM_WAIT_MS;
   const failed = state === 'failed' || (returned && p.lastAttempt === 'failure');
 
-  /** Development only: the mock bank charges and sends a signed callback, as monobank would. */
-  const mockCharge = async (outcome: 'success' | 'failure') => {
-    const r = await api.post<{ status: string }>('/dev/plata/pay', { paymentId: p.id, outcome });
-    const fresh = await q.refetch();
-    if (r.status !== 'PAID' || fresh.data?.status !== 'PAID') setState('failed');
-  };
-
   const pay = async () => {
     setState('processing');
     if (returned) setParams({}, { replace: true }); // a new attempt: forget the previous return from the bank
     try {
       const c = await api.post<Checkout>(`/payments/${p.id}/checkout`);
-      if (c.mode === 'redirect') return window.location.assign(c.url); // the browser leaves for the bank; keep the spinner
-      await mockCharge('success');
+      window.location.assign(c.url); // the browser leaves for the bank; keep the spinner
     } catch {
       setState('failed');
     }
@@ -129,11 +120,6 @@ export function PaymentPage() {
         <section className="pad sec stack" style={{ gap: 10 }}>
           <button className="n-btn n-btn--primary n-btn--block" onClick={pay}><Icon name="card" sm />Сплатити {money(p.amount)}</button>
           <p className="n-meta center" style={{ display: 'inline-flex', gap: 6, alignItems: 'center', justifyContent: 'center' }}><Icon name="lock" sm />Безпечна оплата через plata by mono</p>
-          {import.meta.env.DEV && (
-            <button className="n-btn n-btn--ghost n-btn--block" onClick={() => { setState('processing'); mockCharge('failure').catch(() => setState('failed')); }}>
-              Тест: відмова банку
-            </button>
-          )}
         </section>
       )}
     </main>

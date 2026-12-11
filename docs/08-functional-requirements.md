@@ -50,7 +50,7 @@ UC → [07-use-cases.md](07-use-cases.md).
 | FR-40 | On a no-show, the costume becomes available to others; the booking fee isn't returned. | — | Owner |
 | FR-41 | The owner can enter bookings that come in by phone or messenger. | UC-09 | Owner |
 | FR-42 | The owner marks bookings as picked up and finished. | UC-10 | Owner (confirmed) |
-| FR-43 | The owner marks pickup orders collected and post orders sent; post orders are marked received automatically from post tracking. | UC-11 | Owner (confirmed); Owner |
+| FR-43 | The owner marks pickup orders collected and post orders sent; post orders are marked sent, and later received once the customer has collected the parcel. | UC-11 | Owner (confirmed); Owner; Changed 2026-12-11: no automatic tracking, the owner marks received |
 | FR-44 | The website and MT-01 show the pickup time (after 3 p.m.) and return time (until 11 a.m.), which the owner can change. | UC-01, UC-08 | Owner; PM suggestion, accepted by owner |
 | FR-45 | Each costume and knick-knack has up to six photos (the first is the cover) and a description, managed by the owner. | UC-12 | Owner; PM suggestion, accepted by owner |
 | FR-46 | The owner can hide a knick-knack without deleting it and show it again. | UC-12 | Owner (confirmed) |
@@ -82,7 +82,7 @@ UC → [07-use-cases.md](07-use-cases.md).
 
 **MT-04: Owner notifications (FR-18)**
 Нове бронювання: {костюми} на {дата} — {ім'я}, {телефон}
-Нове замовлення №{номер}: {товари}, {самовивіз/доставка} — {ім'я}, {телефон}
+Нове замовлення №{номер}: {товари}, {самовивіз/доставка} — {ім'я}, {телефон}. [Доставка:] Надіслати: {служба}, {місто, відділення}; отримувач {ім'я, телефон, або «той самий»}
 
 **MT-05: Cancellation confirmed (FR-59)**
 Вітаємо, {ім'я}! Скасування підтверджено: {що скасовано}. {Повернемо {сума} грн на вашу картку. | Повернення коштів не передбачено.} Переглянути: {посилання}
@@ -100,7 +100,7 @@ UC → [07-use-cases.md](07-use-cases.md).
 - **MT-01:** Hi {name}! Your booking is confirmed: {costumes} for {date}. Pick up after {pickup time} at {address}, return by {return time} the next day. At pickup: the rest of the price, {amount} UAH, and a deposit of {deposit} UAH. View or change your booking: {link}
 - **MT-02:** Hi {name}! Unfortunately, "{costume}" isn't available for {date}. Choose another free costume for that day using the link, or message us: {link}. If a swap doesn't suit you, we'll return this costume's booking fee.
 - **MT-03:** Hi {name}! Order No. {number} received: {items}, total {amount} UAH ({payment method}). {Pickup: collect within 3 days at {address}. | Delivery: {post service}, {branch}; the post service will send the tracking number.} View or change your order: {link}
-- **MT-04:** New booking: {costumes} for {date} — {name}, {phone} / New order No. {number}: {items}, {pickup/post} — {name}, {phone}
+- **MT-04:** New booking: {costumes} for {date} — {name}, {phone} / New order No. {number}: {items}, {pickup/post} — {name}, {phone}. [Post:] Send to: {post service}, {city, branch}; recipient {name, phone, or "same"}
 - **MT-05:** Hi {name}! Cancellation confirmed: {what}. {We'll return {amount} UAH to your card. | No refund applies.} View: {link}
 - **MT-06:** Hi {name}! Your return request for order No. {number} {is approved: post the items at your own cost or bring them to {address}; we'll return the money once they arrive. | is rejected: {reason}.}
 - **MT-07:** A payment of {amount} UAH from {name}, {phone} arrived after cancellation ({what}) and was refunded automatically.

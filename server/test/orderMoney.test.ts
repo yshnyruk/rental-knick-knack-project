@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { amountDueOnline, cancelLines, codPrepayment, parcelReturnedRefund, returnRefund, type OrderMoneyState } from '../src/domain/orderMoney.js';
-import { tableRate } from '../src/integrations/post/rates.js';
+import { DEFAULT_DELIVERY_RATES, deliveryCharge } from '../src/domain/deliveryRates.js';
 
-const rate = (w: number) => tableRate('NOVA_POST', w);
+const rate = (w: number) => deliveryCharge(DEFAULT_DELIVERY_RATES, w);
 const candles = { id: 'a', unitPrice: 42000, weightGrams: 300, quantity: 2, canceledQty: 0 }; // 0.6 kg
 const cups = { id: 'b', unitPrice: 35000, weightGrams: 400, quantity: 2, canceledQty: 0 }; // 0.8 kg
 

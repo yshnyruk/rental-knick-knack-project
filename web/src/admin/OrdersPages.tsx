@@ -155,6 +155,7 @@ export function OwnerOrderPage() {
           <div className="n-actionbar n-glass">
             {o.status === 'PLACED' && o.fulfilment === 'PICKUP' && <button className="n-btn n-btn--primary n-btn--owner n-btn--block" disabled={busy} onClick={() => post('collected', {}, 'Позначено як видано')}><Icon name="check" />Видано{cashDue ? ` · ${money(cashDue)} готівкою` : ''}</button>}
             {o.status === 'PLACED' && o.fulfilment === 'POST' && <button className="n-btn n-btn--primary n-btn--owner n-btn--block" onClick={() => setSendOpen(true)}><Icon name="truck" />Надіслано</button>}
+            {o.status === 'SENT' && <button className="n-btn n-btn--primary n-btn--owner n-btn--block" disabled={busy} onClick={() => post('received', {}, 'Позначено як отримано')}><Icon name="check" />Клієнт отримав</button>}
             {o.status === 'SENT' && <button className="n-btn n-btn--secondary n-btn--owner n-btn--block" onClick={() => setReturnedOpen(true)}>Посилка повернулась</button>}
           </div>
         </div>

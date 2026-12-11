@@ -17,7 +17,7 @@ import {
   takenOn,
   upcomingLinesFor,
 } from '../services/bookings.js';
-import { cancelOrder, markCollected, markParcelReturned, markSent } from '../services/orders.js';
+import { cancelOrder, markCollected, markParcelReturned, markReceived, markSent } from '../services/orders.js';
 import { loadBooking, loadOrder } from '../services/changes.js';
 import { decideReturn, markCashReturned, markItemsReceived, returnWindowEnd, revealCard } from '../services/returns.js';
 import { markReturnedPersonally } from '../services/refunds.js';
@@ -28,6 +28,7 @@ import { deletePhoto, savePhoto } from '../integrations/storage/local.js';
 import { contactOf } from '../services/customers.js';
 import { costumeOut, itemOut, photoUrls, shopOut } from './serialize.js';
 import { bookingView, orderView } from './views.js';
+import { ratesProblem } from '../domain/deliveryRates.js';
 import { activeQty, itemsTotal, orderTotal, returnedState, returnRefund } from '../domain/orderMoney.js';
 import type { OwnerBooking, OwnerBookingRow, OwnerOrder, OwnerOrderRow, Payments, ReturnDetail, ReturnRow } from '../../../shared/wire.js';
 
@@ -251,6 +252,10 @@ export async function adminRoutes(app: FastifyInstance) {
   app.post('/orders/:id/sent', async (req) => {
     const { trackingNumber } = z.object({ trackingNumber: z.string() }).parse(req.body);
     await markSent((req.params as { id: string }).id, trackingNumber);
+    return { ok: true };
+  });
+  app.post('/orders/:id/received', async (req) => {
+    await markReceived((req.params as { id: string }).id);
     return { ok: true };
   });
   app.post('/orders/:id/parcel-returned', async (req) => {
@@ -654,9 +659,11 @@ export async function adminRoutes(app: FastifyInstance) {
         pickupTime: hhmm,
         returnTime: hhmm,
         pickupAddress: z.string().trim().min(1).max(200),
+        deliveryRates: z.array(z.object({ upToGrams: z.number().int(), price: z.number().int() })).optional(),
         contacts: z.object({ phone: z.string(), viber: z.string(), telegram: z.string(), whatsapp: z.string(), email: z.string() }).partial().optional(),
       })
       .refine((s) => s.bookingFee <= s.costumePrice, { message: 'Плата за бронювання не може перевищувати вартість оренди', path: ['bookingFee'] })
+      .refine((s) => !s.deliveryRates || !ratesProblem(s.deliveryRates), { message: 'Перевірте тарифи доставки: ваги зростають, останній — до 30 кг', path: ['deliveryRates'] })
       .parse(req.body);
     // New amounts apply to new bookings only: bookings keep their own copy (BR-18). Times change with no message (BP-05).
     const s = await prisma.settings.update({
@@ -668,6 +675,7 @@ export async function adminRoutes(app: FastifyInstance) {
         pickupTime: b.pickupTime,
         returnTime: b.returnTime,
         pickupAddress: b.pickupAddress,
+        deliveryRates: b.deliveryRates,
         contactPhone: b.contacts?.phone,
         contactViber: b.contacts?.viber,
         contactTelegram: b.contacts?.telegram,

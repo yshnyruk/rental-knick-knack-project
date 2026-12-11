@@ -1,3 +1,4 @@
+import { parseRates } from '../domain/deliveryRates.js';
 import type { Category, Costume, CostumePiece, Item, Photo, Settings } from '@prisma/client';
 
 export const photoUrls = (photos: Photo[] = []) => [...photos].sort((a, b) => a.sortOrder - b.sortOrder).map((p) => ({ id: p.id, url: p.path }));
@@ -46,6 +47,7 @@ export function shopOut(s: Settings) {
     pickupTime: s.pickupTime,
     returnTime: s.returnTime,
     pickupAddress: s.pickupAddress,
+    deliveryRates: parseRates(s.deliveryRates),
     contacts: { phone: s.contactPhone, viber: s.contactViber, telegram: s.contactTelegram, whatsapp: s.contactWhatsapp, email: s.contactEmail },
   };
 }

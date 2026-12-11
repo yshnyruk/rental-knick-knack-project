@@ -53,7 +53,7 @@
      - **Post:** cash on delivery, after an online prepayment covering delivery both ways; the prepayment counts toward the total, and the rest is paid at the post office.
   4. Stock decreases; the shop sends [MT-03](08-functional-requirements.md) with a link to the order; the owner gets [MT-04](08-functional-requirements.md).
   5. Pickup: the customer collects within 3 days of ordering and the owner marks the order collected; otherwise it's canceled, the items go back on sale and an online-paid order is refunded.
-  6. Post: the owner pays for and sends the parcel and marks it sent; the post service sends the tracking number; the order becomes received when tracking shows the customer collected it.
+  6. Post: the owner pays for and sends the parcel and marks it sent; the post service sends the tracking number; the owner marks the order received when the customer has collected it (changed 2026-12-11: nothing follows the parcel for her, see decisions.md).
 - **Alternative flows:**
   - Parcel never collected: when it comes back, the owner marks the order returned and the items go back on sale. Online-paid items are refunded, but not the delivery charge; for cash on delivery, the owner keeps the prepayment.
   - Cash-on-delivery prepayment for a partial cancellation, or when it exceeds the order total: TBD.

@@ -43,6 +43,8 @@ export interface Shop {
   pickupTime: string;
   returnTime: string;
   pickupAddress: string;
+  /** delivery charge by weight, set by the owner (kopecks) */
+  deliveryRates: { upToGrams: number; price: number }[];
   contacts: { phone: string; viber: string; telegram: string; whatsapp: string; email: string };
   today: string;
   maxBookingDate: string;
@@ -52,7 +54,7 @@ export interface Shop {
 // ---------- payment (C-06) ----------
 
 /** How the browser gets to the provider's page; mock = no provider, development only. */
-export type Checkout = { mode: 'redirect'; url: string } | { mode: 'mock' };
+export type Checkout = { mode: 'redirect'; url: string };
 
 export interface PaymentInfo<D = string> {
   id: string;

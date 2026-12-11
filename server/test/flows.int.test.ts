@@ -11,7 +11,7 @@ import { prisma } from '../src/db.js';
 import { config } from '../src/config.js';
 import { seed } from '../prisma/seed.js';
 import { markNoShows } from '../src/services/bookings.js';
-import { cancelUncollectedPickups, pollTracking } from '../src/services/orders.js';
+import { cancelUncollectedPickups } from '../src/services/orders.js';
 import { expireHolds, handlePaymentCallback, withdrawDeadInvoices } from '../src/services/payments.js';
 import { processDueRefunds } from '../src/services/refunds.js';
 import { ZONE } from '../src/lib/time.js';
@@ -23,8 +23,7 @@ import { deletePhoto, listReturnPhotos, savePhoto } from '../src/integrations/st
 import { purgeReturnPhotos } from '../src/services/returns.js';
 import { contactOf } from '../src/services/customers.js';
 import { payments } from '../src/integrations/payments/index.js';
-import type { CallbackResult } from '../src/integrations/payments/types.js';
-import { encodeCallback } from '../src/integrations/payments/mockPlata.js';
+import { bank, encodeCallback } from '../src/integrations/payments/mockPlata.js';
 
 let app: FastifyInstance;
 const day = (plus: number) => DateTime.now().setZone(ZONE).plus({ days: plus }).toISODate()!;
@@ -44,7 +43,7 @@ async function ownerCookie() {
 }
 
 const messages = (template: string) => prisma.message.findMany({ where: { template }, orderBy: { createdAt: 'asc' } });
-const pay = (paymentId: string, outcome: 'success' | 'failure' = 'success') => call('POST', '/dev/plata/pay', { paymentId, outcome });
+const pay = (paymentId: string, outcome: 'success' | 'failure' = 'success') => call('POST', '/dev/bank/pay', { paymentId, scenario: outcome === 'success' ? 'pay' : 'decline' });
 
 async function costumeIds() {
   return (await prisma.costume.findMany({ where: { status: 'SHOWN' }, orderBy: { createdAt: 'asc' } })).map((c) => c.id);
@@ -64,7 +63,7 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 beforeEach(async () => {
-  config.mockRefundFail = false;
+  bank.reset();
   await seed(prisma);
 });
 
@@ -124,7 +123,7 @@ describe('costume booking', () => {
     const [a] = await costumeIds();
     const { token, paymentId } = await book(day(4), [a]);
     await pay(paymentId);
-    config.mockRefundFail = true;
+    bank.setRefundMode('declined');
     await call('POST', `/bookings/${token}/cancel`, { lineIds: 'ALL' });
     for (let i = 0; i < 4; i++) {
       await prisma.refund.updateMany({ data: { nextAttemptAt: new Date(0) } });
@@ -351,7 +350,7 @@ describe('knick-knack orders', () => {
     const cup = await itemId('Чашка «Сніжинка»');
     const lines = [{ itemId: candles, quantity: 2 }, { itemId: cup, quantity: 2 }];
 
-    const q = await call('POST', '/orders/quote', { lines, fulfilment: 'POST', postService: 'NOVA_POST' });
+    const q = await call('POST', '/orders/quote', { lines, fulfilment: 'POST' });
     expect(q.body).toMatchObject({ itemsTotal: 154000, deliveryCharge: 9500, total: 163500, codPrepayment: 19000 });
 
     const o = await call('POST', '/orders', {
@@ -379,13 +378,12 @@ describe('knick-knack orders', () => {
     expect(v.prepayment).toBe(19000);
     expect((await prisma.item.findUniqueOrThrow({ where: { id: cup } })).stock).toBe(2);
 
-    // owner sends; tracking marks it received
+    // owner sends and marks it received herself
     const cookie = await ownerCookie();
     const orderId = (await prisma.order.findFirstOrThrow()).id;
     expect((await call('POST', `/admin/orders/${orderId}/sent`, { trackingNumber: '20450000123456' }, cookie)).status).toBe(200);
     expect((await call('POST', `/orders/${o.body.token}/cancel`, { lines: 'ALL' })).status).toBe(409); // sent → no cancel
-    await prisma.mockParcel.update({ where: { trackingNumber: '20450000123456' }, data: { state: 'RECEIVED' } });
-    await pollTracking();
+    expect((await call('POST', `/admin/orders/${orderId}/received`, {}, cookie)).status).toBe(200);
     v = (await call('GET', `/orders/${o.body.token}`)).body;
     expect(v.status).toBe('RECEIVED');
     expect(v.canReturn).toBe(true);
@@ -690,7 +688,7 @@ describe('payment provider wire format', () => {
     const p = await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } });
 
     const start = await call('POST', `/payments/${paymentId}/checkout`);
-    expect(start.body).toEqual({ mode: 'mock' });
+    expect(start.body).toMatchObject({ mode: 'redirect', url: expect.stringContaining('/dev/bank/mock_') });
 
     const base = { invoiceId: 'inv-1', reference: paymentId, amount: p.amount, ccy: 980, paymentInfo: { paymentMethod: 'apple' } };
     expect((await callback({ ...base, status: 'processing' })).statusCode).toBe(200);
@@ -716,58 +714,55 @@ describe('payment provider wire format', () => {
 });
 
 describe('paying through a hosted invoice', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  /** The mock has no invoices, so stand in for a provider that does. */
-  function hostedProvider() {
-    let n = 0;
-    const earlier: { result: CallbackResult | null } = { result: null };
-    const create = vi.spyOn(payments, 'createCheckout').mockImplementation(async () => {
-      n += 1;
-      return { providerRef: `inv-${n}`, checkout: { mode: 'redirect', url: `https://bank/inv-${n}` } };
-    });
-    const withdraw = vi.spyOn(payments, 'withdrawCheckout').mockResolvedValue();
-    vi.spyOn(payments, 'fetchStatus').mockImplementation(async () => earlier.result);
-    return { create, withdraw, earlier };
-  }
-
   async function started() {
-    const bank = hostedProvider();
     const [a] = await costumeIds();
     const { paymentId, token } = await book(day(5), [a]);
     const press = () => call('POST', `/payments/${paymentId}/checkout`);
-    expect((await press()).body).toEqual({ mode: 'redirect', url: 'https://bank/inv-1' });
-    const { amount } = await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } });
-    const state = (status: CallbackResult['status'], unpaid?: boolean): CallbackResult => ({ reference: paymentId, providerRef: 'inv-1', status, unpaid, amount, method: 'CARD' });
-    return { ...bank, paymentId, token, press, state };
+    const first = (await press()).body;
+    expect(first).toMatchObject({ mode: 'redirect', url: expect.stringContaining('/dev/bank/mock_') });
+    const invoice = String(first.url).split('/').pop()!;
+    return { paymentId, token, press, invoice, urlOf: (id: string) => String(first.url).replace(invoice, id) };
   }
 
   it('withdraws the unpaid invoice before making another', async () => {
-    const { press, withdraw, earlier, state, paymentId } = await started();
-    earlier.result = state('pending', true);
-    expect((await press()).body.url).toBe('https://bank/inv-2');
-    expect(withdraw).toHaveBeenCalledWith('inv-1');
-    expect((await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } })).providerRef).toBe('inv-2');
+    const { press, invoice, paymentId } = await started();
+    const next = (await press()).body.url.split('/').pop();
+    expect(next).not.toBe(invoice);
+    expect(bank.invoice(invoice).status).toBe('expired'); // withdrawn: it can't be paid
+    expect((await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } })).providerRef).toBe(next);
   });
 
-  it('withdraws a failed invoice too, which the bank page could still retry', async () => {
-    const { press, withdraw, earlier, state } = await started();
-    earlier.result = state('failure');
-    expect((await press()).body.url).toBe('https://bank/inv-2');
-    expect(withdraw).toHaveBeenCalledWith('inv-1');
+  it('makes another invoice after a failed one, which the bank page could still retry', async () => {
+    const { press, invoice, paymentId } = await started();
+    await pay(paymentId, 'failure');
+    const next = (await press()).body.url.split('/').pop();
+    expect(next).not.toBe(invoice);
+    expect((await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } })).providerRef).toBe(next);
   });
 
   it('never offers a second charge while the first is processing or already paid', async () => {
-    const { press, create, earlier, state, paymentId, token } = await started();
-    earlier.result = state('pending', false);
+    const { press, invoice, paymentId, token } = await started();
+    bank.act(invoice, 'processing');
     expect((await press()).body.url).toContain(`/pay/${paymentId}?returned=1`);
 
-    earlier.result = state('success'); // paid, but the callback never arrived
+    bank.finishProcessing(invoice, 'pay'); // paid, but the callback never arrived
     expect((await press()).body.url).toContain('?returned=1');
-    expect(create).toHaveBeenCalledTimes(1);
+    expect(bank.recentInvoices()).toHaveLength(1);
     expect((await call('GET', `/bookings/${token}`)).body.status).toBe('BOOKED');
+  });
+
+  it('finds a payment whose callback was lost when the customer comes back from the bank', async () => {
+    const { invoice, paymentId, token } = await started();
+    bank.act(invoice, 'pay-lost-callback');
+    expect((await call('GET', `/bookings/${token}`)).body.status).toBe('AWAITING_PAYMENT');
+    expect((await call('GET', `/payments/${paymentId}?sync=1`)).body).toMatchObject({ status: 'PAID' });
+    expect((await call('GET', `/bookings/${token}`)).body.status).toBe('BOOKED');
+  });
+
+  it('shows a declined card as a failed attempt, not as nothing', async () => {
+    const { invoice, paymentId } = await started();
+    bank.act(invoice, 'decline');
+    expect((await call('GET', `/payments/${paymentId}?sync=1`)).body).toMatchObject({ status: 'PENDING', lastAttempt: 'failure' });
   });
 });
 
@@ -808,7 +803,7 @@ describe('refunds', () => {
   });
 
   it('returned personally are recorded once, with history (FR-49)', async () => {
-    config.mockRefundFail = true;
+    bank.setRefundMode('declined');
     const r = await canceledBooking();
     for (let i = 0; i < 4; i++) {
       await due();
@@ -851,18 +846,14 @@ describe('a hold and its payment', () => {
   const status = async (id: string) => (await prisma.booking.findUniqueOrThrow({ where: { id } })).status;
   const holdEndedAgo = (id: string, ms: number) => prisma.booking.update({ where: { id }, data: { holdExpiresAt: new Date(Date.now() - ms) } });
 
-  /** A booking whose invoice the bank reports as `state`, without any callback having arrived. */
-  async function invoiced(state: Partial<CallbackResult> | 'unreachable') {
+  /** A booking whose customer was sent to the bank, which then did `then`; no callback has arrived. */
+  async function invoiced(then: 'nothing' | 'processing' | 'pay-lost-callback' | 'bank-down') {
     const b = await unpaid();
-    await prisma.payment.update({ where: { id: b.paymentId }, data: { providerRef: 'inv-1' } });
-    const { amount } = await prisma.payment.findUniqueOrThrow({ where: { id: b.paymentId } });
-    const result = (s: Partial<CallbackResult>): CallbackResult => ({ reference: b.paymentId, providerRef: 'inv-1', status: 'pending', amount, method: 'CARD', ...s });
-    const ask = vi.spyOn(payments, 'fetchStatus').mockImplementation(async () => {
-      if (state === 'unreachable') throw new Error('ECONNRESET');
-      return result(state);
-    });
-    const withdraw = vi.spyOn(payments, 'withdrawCheckout').mockResolvedValue();
-    return { ...b, ask, withdraw, result };
+    const { body } = await call('POST', `/payments/${b.paymentId}/checkout`);
+    const invoice = String(body.url).split('/').pop()!;
+    if (then === 'processing' || then === 'pay-lost-callback') bank.act(invoice, then);
+    if (then === 'bank-down') bank.setDown(true);
+    return { ...b, invoice };
   }
 
   it('can only be paid or canceled whole while unpaid (BR-54)', async () => {
@@ -883,19 +874,21 @@ describe('a hold and its payment', () => {
   });
 
   it('expiring without a payment stays silent and withdraws the invoice', async () => {
-    const b = await invoiced({ unpaid: true });
+    const b = await invoiced('nothing');
     await holdEndedAgo(b.id, 1000);
     await expireHolds();
     expect(await status(b.id)).toBe('CANCELED');
     expect((await messages('MT-05')).length).toBe(0);
+    expect(bank.invoice(b.invoice).status).toBe('created'); // the job withdraws it on its own round
     await withdrawDeadInvoices();
-    await withdrawDeadInvoices();
-    expect(b.withdraw).toHaveBeenCalledTimes(1);
-    expect(b.withdraw).toHaveBeenCalledWith('inv-1');
+    expect(bank.invoice(b.invoice).status).toBe('expired');
+    expect((await prisma.payment.findUniqueOrThrow({ where: { id: b.paymentId } })).providerRef).toBeNull();
+    await withdrawDeadInvoices(); // nothing left to do
   });
 
   it('is confirmed if the bank says it was paid in time, though no callback came', async () => {
-    const b = await invoiced({ status: 'success', at: new Date(Date.now() - 60_000) });
+    const b = await invoiced('pay-lost-callback');
+    bank.age(b.invoice, 60_000); // paid a minute ago
     await holdEndedAgo(b.id, 1000);
     await expireHolds();
     expect(await status(b.id)).toBe('BOOKED');
@@ -903,7 +896,7 @@ describe('a hold and its payment', () => {
   });
 
   it('is canceled and refunded if it was paid too late (BR-29)', async () => {
-    const b = await invoiced({ status: 'success', at: new Date() });
+    const b = await invoiced('pay-lost-callback');
     await holdEndedAgo(b.id, 60_000);
     await expireHolds();
     expect(await status(b.id)).toBe('CANCELED');
@@ -911,15 +904,17 @@ describe('a hold and its payment', () => {
   });
 
   it('is confirmed by a callback that arrives late for a payment made in time', async () => {
-    const b = await invoiced({ status: 'success' });
+    const b = await invoiced('nothing');
+    const { callback } = bank.act(b.invoice, 'pay');
+    bank.age(b.invoice, 60_000);
     await holdEndedAgo(b.id, 1000);
-    await handlePaymentCallback(b.result({ status: 'success', at: new Date(Date.now() - 60_000) }));
+    await handlePaymentCallback(await payments.parseCallback(callback!.body, callback!.signature).then((r) => ({ ...r, at: new Date(Date.now() - 60_000) })));
     expect(await status(b.id)).toBe('BOOKED');
   });
 
-  for (const [name, state] of [['the payment is still processing', { unpaid: false }], ['the bank is unreachable', 'unreachable']] as const) {
-    it(`is kept while ${name}, for an hour`, async () => {
-      const b = await invoiced(state);
+  for (const then of ['processing', 'bank-down'] as const) {
+    it(`is kept while ${then === 'processing' ? 'the payment is still processing' : 'the bank is unreachable'}, for an hour`, async () => {
+      const b = await invoiced(then);
       await holdEndedAgo(b.id, 50 * 60_000);
       await expireHolds();
       expect(await status(b.id)).toBe('AWAITING_PAYMENT');
@@ -930,11 +925,54 @@ describe('a hold and its payment', () => {
   }
 
   it('refunds a payment found on a canceled booking whose callback was lost', async () => {
-    const b = await invoiced({ status: 'success', at: new Date() });
+    const b = await invoiced('pay-lost-callback');
     expect((await call('POST', `/bookings/${b.accessToken}/cancel`, { lineIds: 'ALL' })).status).toBe(200);
     await withdrawDeadInvoices();
     expect((await prisma.refund.findFirstOrThrow()).reason).toBe('LATE_PAYMENT');
-    expect(b.withdraw).not.toHaveBeenCalled();
+    expect(bank.invoice(b.invoice).status).not.toBe('expired'); // a paid invoice is not withdrawn
+  });
+});
+
+describe('delivery charge set by the owner', () => {
+  const itemId = async (name: string) => (await prisma.item.findFirstOrThrow({ where: { name } })).id;
+  const save = async (change: Record<string, unknown>, cookie?: string) => {
+    cookie ??= await ownerCookie();
+    const s = (await call('GET', '/admin/settings', undefined, cookie)).body;
+    return call('PUT', '/admin/settings', { ...s, costumePrice: s.costumePrice / 100, bookingFee: s.bookingFee / 100, deposit: s.deposit / 100, ...change }, cookie);
+  };
+
+  it('prices a parcel by the owner’s bands, and a new table applies to new quotes', async () => {
+    const lines = [{ itemId: await itemId('Свічки «Хвоя»'), quantity: 2 }]; // 0.6 kg
+    expect((await call('POST', '/orders/quote', { lines, fulfilment: 'POST' })).body.deliveryCharge).toBe(7000);
+    const r = await save({ deliveryRates: [{ upToGrams: 1000, price: 12000 }, { upToGrams: 30000, price: 20000 }] });
+    expect(r.status).toBe(200);
+    expect(r.body.deliveryRates).toHaveLength(2);
+    expect((await call('POST', '/orders/quote', { lines, fulfilment: 'POST' })).body.deliveryCharge).toBe(12000);
+  });
+
+  it('refuses a table with a gap at the heavy end or bands out of order', async () => {
+    const cookie = await ownerCookie(); // a second sign-in code within seconds is refused
+    expect((await save({ deliveryRates: [{ upToGrams: 1000, price: 5000 }] }, cookie)).status).toBe(400);
+    expect((await save({ deliveryRates: [{ upToGrams: 2000, price: 5000 }, { upToGrams: 1000, price: 6000 }, { upToGrams: 30000, price: 7000 }] }, cookie)).status).toBe(400);
+  });
+
+  it('tells the owner where to send a post order, and who collects it (FR-18)', async () => {
+    const lines = [{ itemId: await itemId('Свічки «Хвоя»'), quantity: 1 }];
+    const o = await call('POST', '/orders', {
+      lines, fulfilment: 'POST', paymentMethod: 'ONLINE', city: 'Львів', branch: 'Відділення №12', recipientName: 'Ірина Мельник', recipientPhone: '0501112233',
+      customer: { name: 'Олена Коваль', phone: '+380671234567', email: 'o@example.com' },
+    });
+    await pay(o.body.paymentId);
+    const body = (await messages('MT-04'))[0].body;
+    expect(body).toContain('Нова пошта, Львів, Відділення №12');
+    expect(body).toContain('Ірина Мельник');
+  });
+
+  it('lets only a sent post order be marked received', async () => {
+    const r = await call('POST', '/orders', { lines: [{ itemId: await itemId('Свічки «Хвоя»'), quantity: 1 }], fulfilment: 'PICKUP', paymentMethod: 'CASH_ON_PICKUP', customer: { name: 'Олег', phone: '0631112233', email: 'oleh@example.com' } });
+    expect(r.status).toBe(200);
+    const o = await prisma.order.findFirstOrThrow({ where: { accessToken: r.body.token } });
+    expect((await call('POST', `/admin/orders/${o.id}/received`, {}, await ownerCookie())).status).toBe(409);
   });
 });
 
@@ -1142,11 +1180,12 @@ describe('colliding actions', () => {
     expect((await prisma.booking.findUniqueOrThrow({ where: { id: b.id } })).status).toBe('PICKED_UP');
   });
 
-  it('tracking leaves a parcel marked returned in the meantime', async () => {
+  it('marking a parcel received leaves one marked returned in the meantime', async () => {
     const o = await pickupOrder();
     await prisma.order.update({ where: { id: o.id }, data: { fulfilment: 'POST', postService: 'NOVA_POST', status: 'SENT', trackingNumber: '20450000999999' } });
-    await prisma.mockParcel.create({ data: { trackingNumber: '20450000999999', service: 'NOVA_POST', state: 'RECEIVED' } });
-    await whileLocked('Order', o.id, () => [pollTracking()], (tx) => tx.order.update({ where: { id: o.id }, data: { status: 'RETURNED' } }));
+    const cookie = await ownerCookie();
+    const [r] = await whileLocked('Order', o.id, () => [call('POST', `/admin/orders/${o.id}/received`, {}, cookie)], (tx) => tx.order.update({ where: { id: o.id }, data: { status: 'RETURNED' } }));
+    expect(r.status).toBe(409);
     expect((await prisma.order.findUniqueOrThrow({ where: { id: o.id } })).status).toBe('RETURNED');
   });
 });

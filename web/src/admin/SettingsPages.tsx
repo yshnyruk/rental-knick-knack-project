@@ -73,8 +73,11 @@ export function MorePage() {
   const s = useQuery({ queryKey: ['admin', 'settings'], queryFn: () => api.get<Omit<Shop, 'today' | 'maxBookingDate' | 'categories'>>('/admin/settings') });
   const today = useQuery({ queryKey: ['admin', 'today'], queryFn: () => api.get<{ alerts: { flaggedRefunds: number; manualRefunds: number }; returnRequests: number }>('/admin/today') });
   const [f, setF] = useState({ costumePrice: '', bookingFee: '', deposit: '', pickupTime: '', returnTime: '', pickupAddress: '', phone: '', viber: '', telegram: '', whatsapp: '', email: '' });
+  // delivery charge bands as typed: kilograms and hryvnias
+  const [rates, setRates] = useState<{ kg: string; price: string }[]>([]);
   useEffect(() => {
     const d = s.data;
+    if (d) setRates(d.deliveryRates.map((r) => ({ kg: String(r.upToGrams / 1000), price: String(r.price / 100) })));
     if (d) setF({ costumePrice: String(d.costumePrice / 100), bookingFee: String(d.bookingFee / 100), deposit: String(d.deposit / 100), pickupTime: d.pickupTime, returnTime: d.returnTime, pickupAddress: d.pickupAddress, ...d.contacts });
   }, [s.data]);
   if (s.isLoading) return <Loading />;
@@ -89,6 +92,7 @@ export function MorePage() {
     const r = await run(() => api.put('/admin/settings', {
       costumePrice: Number(f.costumePrice), bookingFee: Number(f.bookingFee), deposit: Number(f.deposit),
       pickupTime: f.pickupTime, returnTime: f.returnTime, pickupAddress: f.pickupAddress,
+      deliveryRates: rates.map((r) => ({ upToGrams: Math.round(Number(r.kg.replace(',', '.')) * 1000), price: Math.round(Number(r.price) * 100) })),
       contacts: { phone: f.phone, viber: f.viber, telegram: f.telegram, whatsapp: f.whatsapp, email: f.email },
     }), 'Збережено');
     if (r) { qc.invalidateQueries({ queryKey: ['admin'] }); qc.invalidateQueries({ queryKey: ['shop'] }); }
@@ -126,6 +130,25 @@ export function MorePage() {
           </div>
           <Field label="Адреса видачі" id="s-a"><TextInput id="s-a" value={f.pickupAddress} onChange={(pickupAddress) => setF({ ...f, pickupAddress })} /></Field>
           <div className="note"><Icon name="info" sm /><span>Клієнтам із наявними бронюваннями повідомлення не надсилається</span></div>
+        </div>
+      </section>
+
+      <section className="pad sec">
+        <div className="card stack">
+          <div><h2 className="h2">Доставка Новою поштою</h2><p className="n-meta" style={{ margin: '4px 0 0' }}>Скільки клієнт платить за посилку залежно від ваги. Ви відправляєте самі</p></div>
+          {rates.map((r, i) => (
+            <div key={i} className="stack" style={{ gap: 4 }}>
+            <div className="grid2" style={{ alignItems: 'end' }}>
+              <Field label={i === 0 ? 'Вага до' : ''} id={`r-kg-${i}`}><TextInput id={`r-kg-${i}`} inputMode="decimal" value={r.kg} onChange={(kg) => setRates(rates.map((x, j) => (j === i ? { ...x, kg: kg.replace(/[^\d.,]/g, '').slice(0, 5) } : x)))} suffix={<span className="n-meta">кг</span>} /></Field>
+              <Field label={i === 0 ? 'Вартість' : ''} id={`r-p-${i}`}><TextInput id={`r-p-${i}`} inputMode="numeric" value={r.price} onChange={(price) => setRates(rates.map((x, j) => (j === i ? { ...x, price: n(price) } : x)))} suffix={<span className="n-meta">₴</span>} /></Field>
+            </div>
+            {i < rates.length - 1 && <button type="button" className="n-btn n-btn--ghost n-btn--sm" style={{ alignSelf: 'flex-start' }} onClick={() => setRates(rates.filter((_, j) => j !== i))}>Прибрати цей тариф</button>}
+            </div>
+          ))}
+          <div className="row">
+            <button type="button" className="n-btn n-btn--secondary n-btn--sm" onClick={() => setRates([...rates.slice(0, -1), { kg: '', price: '' }, ...rates.slice(-1)])}>Додати тариф</button>
+          </div>
+          <div className="note"><Icon name="info" sm /><span>Останній тариф — до 30 кг, важчі посилки не приймаються. Застосовується до нових замовлень</span></div>
         </div>
       </section>
 
