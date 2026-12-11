@@ -45,15 +45,13 @@ export function CostumePage() {
   const photos = costume.photos.length ? costume.photos : [{ id: 'ph', url: '' }];
 
   return (
-    <main className="app app--bar">
-      <div style={{ height: 440, position: 'relative' }}>
+    <main className="app app--bar app--detail">
+      <TopBar back={true} title={<span className="n-wordmark" style={{ fontSize: 18 }}>Evvv</span>} />
+      <div className="detail-photo" style={{ height: 440, position: 'relative' }}>
         <div className="carousel" onScroll={(e) => setSlide(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
           {photos.map((p, i) => (
             <Photo key={p.id} src={p.url || null} alt={`${costume.name}, фото ${i + 1}`} alt2={i % 2 === 1} />
           ))}
-        </div>
-        <div style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 }}>
-          <TopBar back={true} title={<span className="n-wordmark" style={{ fontSize: 18 }}>Evvv</span>} />
         </div>
         {photos.length > 1 && (
           <>
