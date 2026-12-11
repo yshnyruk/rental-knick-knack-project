@@ -39,10 +39,11 @@ npm test                     # unit
 npm run test:plata -w server # payment contract against real monobank: needs MONO_TEST_TOKEN (a TEST token), you pay one invoice by hand. The same contract runs against the fake bank in `npm test`
 npm run test:int -w server   # integration; creates and migrates DB nazva_test itself (needs db:up)
 npm run typecheck            # server + web
-npm run e2e                  # browser tests (e2e/): checkout, and every page opened directly; own DB nazva_e2e; once: npx playwright install chromium; stop `npm run dev` first
+npm run e2e                  # browser tests (e2e/): checkout, and every page opened directly; own DB nazva_e2e; runs headless on Dia locally (no download), Chromium in CI; stop `npm run dev` first
 npm run e2e:serve            # that same app, for looking at by hand; then `node e2e/dia.mjs walk` opens every page in Dia (see its header)
 ```
 
+- Env files (`server/.env`, `deploy/.env*`) hold secrets: list keys with `cut -d= -f1 server/.env` and leave values unprinted. `.env.example` is safe to read. Docker Desktop must be running for `db:up`.
 - Run `npm ci` before anything: without `node_modules`, `npx prisma` downloads another major version.
 - The API runs on **3100**, because port 3000 is taken by VS Code Live Preview on this machine.
 - Browser checks run in the background: `e2e/dia.mjs` drives a headless Dia (no window, no setup). Attach to the user's own Dia only when they ask (`DIA_ATTACH=1`). Open files for the user with `open -g`, which keeps their desktop as it is. Use Dia's engine (Chromium is not downloaded).
