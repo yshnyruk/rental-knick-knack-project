@@ -78,7 +78,10 @@ export function NewBookingPage() {
   return (
     <main className="app app--bar">
       <TopBar back={step === 1 ? '/admin' : true} title="Нове бронювання" />
-      <section className="pad"><span className="n-label">Крок {step} з 4{date && step > 1 ? ` · ${dayMonth(date)}` : ''}</span></section>
+      <div className="steps" role="progressbar" aria-label={`Крок ${step} з 4`} aria-valuemin={1} aria-valuemax={4} aria-valuenow={step}>
+        {[1, 2, 3, 4].map((n) => <i key={n} className={n <= step ? 'on' : undefined} />)}
+      </div>
+      <section className="pad" style={{ marginTop: 18 }}><span className="n-label n-label--lower">Крок {step} з 4{date && step > 1 ? ` · ${dayMonth(date)}` : ''}</span></section>
 
       {step === 1 && (
         <section className="pad sec">

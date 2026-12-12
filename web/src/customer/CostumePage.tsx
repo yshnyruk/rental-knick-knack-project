@@ -5,7 +5,7 @@ import { api } from '../api/client';
 import { useShop, type Costume } from '../api/hooks';
 import { Icon } from '../components/Icon';
 import { Calendar } from '../components/Calendar';
-import { ErrorState, Loading, Photo, Sheet, TopBar } from '../components/ui';
+import { ErrorState, Loading, Photo, Sheet, ShopName, TopBar } from '../components/ui';
 import { ages, dayMonth, dayMonthWeekday, money } from '../lib/format';
 import { addCostume, basket, setBookingDate } from '../lib/store';
 
@@ -46,7 +46,7 @@ export function CostumePage() {
 
   return (
     <main className="app app--bar app--detail">
-      <TopBar back={true} title={<span className="n-wordmark" style={{ fontSize: 18 }}>Evvv</span>} />
+      <TopBar back={true} title={<span className="n-wordmark" style={{ fontSize: 18 }}><ShopName /></span>} />
       <div className="detail-photo" style={{ height: 440, position: 'relative' }}>
         <div className="carousel" onScroll={(e) => setSlide(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
           {photos.map((p, i) => (

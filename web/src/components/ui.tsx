@@ -3,6 +3,16 @@ import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { Icon, type IconName } from './Icon';
 import { ApiError } from '../api/client';
+import { useShop } from '../api/hooks';
+
+/** The shop's name from settings. Nothing is drawn until it has loaded, so no other name flashes first. */
+export function ShopName() {
+  const name = useShop().data?.shopName;
+  useEffect(() => {
+    if (name) document.title = `${name} — костюми та вироби`;
+  }, [name]);
+  return <>{name ?? '\u00a0'}</>;
+}
 
 // ---------- photo with the design's placeholder photography ----------
 export function Photo({ src, alt = '', className = '', style, alt2, children }: { src?: string | null; alt?: string; className?: string; style?: React.CSSProperties; alt2?: boolean; children?: ReactNode }) {
@@ -32,7 +42,7 @@ export function TopBar({ title, back, right, wordmark }: { title?: ReactNode; ba
         </button>
       ) : wordmark ? (
         <Link to="/" className="n-wordmark link-reset" style={{ color: 'var(--burgundy)' }}>
-          Evvv
+          <ShopName />
         </Link>
       ) : (
         <span style={{ width: 44 }} />

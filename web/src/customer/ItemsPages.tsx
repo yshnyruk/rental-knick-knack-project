@@ -4,7 +4,7 @@ import { useQueries, useQuery } from '@tanstack/react-query';
 import { api, qs } from '../api/client';
 import { useShop, type Item } from '../api/hooks';
 import { Icon } from '../components/Icon';
-import { Empty, ErrorState, Loading, Photo, Sheet, Stepper, TopBar, useToast } from '../components/ui';
+import { Empty, ErrorState, Loading, Photo, Sheet, ShopName, Stepper, TopBar, useToast } from '../components/ui';
 import { money } from '../lib/format';
 import { cart, setQty } from '../lib/store';
 import { tileSize } from './tiles';
@@ -62,7 +62,7 @@ export function ItemsPage() {
     <main className="app app--wide" style={{ position: 'relative' }}>
       <div className="fx" aria-hidden="true" />
       <header className="n-topbar n-glass" style={{ position: 'relative' }}>
-        <span className="n-wordmark">Evvv</span>
+        <span className="n-wordmark"><ShopName /></span>
         <CartButton />
       </header>
       <section className="pad" style={{ position: 'relative', marginTop: 28 }}>
@@ -172,7 +172,7 @@ export function ItemPage() {
   const photos = i.photos.length ? i.photos : [{ id: 'ph', url: '' }];
   return (
     <main className="app app--bar app--detail">
-      <TopBar back={true} title={<span className="n-wordmark" style={{ fontSize: 18 }}>Evvv</span>} right={<CartButton />} />
+      <TopBar back={true} title={<span className="n-wordmark" style={{ fontSize: 18 }}><ShopName /></span>} right={<CartButton />} />
       <div className="detail-photo" style={{ height: 400, position: 'relative' }}>
         <div className="carousel" onScroll={(e) => setSlide(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
           {photos.map((p, k) => <Photo key={p.id} src={p.url || null} alt={`${i.name}, фото ${k + 1}`} alt2={k % 2 === 0} />)}
