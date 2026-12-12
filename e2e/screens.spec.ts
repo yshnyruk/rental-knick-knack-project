@@ -59,6 +59,9 @@ test('at laptop width the customer tab bar shares the shop bar row on every tab 
     const idle = await page.locator('.n-tab:not(.is-active)').first().evaluate((e) => getComputedStyle(e).backgroundColor);
     expect(active, path).not.toBe(idle);
   }
+  // pages without a tab bar keep their sticky bar at the very top
+  await page.goto('/basket');
+  await expect(page.locator('.n-topbar.sticky').first()).toHaveCSS('top', '0px');
   await page.goto('/');
   const button = (await page.getByRole('button', { name: 'Оберіть дату' }).boundingBox())!;
   const hint = (await page.getByText('щоб побачити вільні костюми').boundingBox())!;

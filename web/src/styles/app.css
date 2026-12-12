@@ -156,7 +156,7 @@ body { overflow-x: clip; }
   body:not(:has(.owner-shell)) .n-tabbar .n-tab.is-active { background: var(--burgundy-tint); }
   body:has(.fixed-bottom > .n-tabbar):not(:has(.owner-shell)) .app { padding-top: 0; padding-bottom: var(--space-10); }
   body:has(.owner-shell) .app > .n-topbar.sticky { top: 92px; }
-  body:not(:has(.owner-shell)) .app > .n-topbar.sticky { top: var(--space-3); }
+  body:has(.fixed-bottom > .n-tabbar):not(:has(.owner-shell)) .app > .n-topbar.sticky { top: var(--space-3); }
   .date-row { justify-content: flex-start; gap: var(--space-4); }
 
   /* sheets are dialogs, not drawers */
