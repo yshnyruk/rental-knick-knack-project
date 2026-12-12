@@ -113,16 +113,19 @@ test('the owner keeps its sidebar from 960px and its bottom bar below, at laptop
 
 test('the shop name in the bar and the browser tab title come from settings, on every kind of page', async ({ page }) => {
   // Settings are read from the real API; only the name is swapped (a stand-in for editing it, which no screen does yet),
-  // and the answer is held back so a name typed into the code or a placeholder would show before it.
+  // and the answer is held until the test has looked at the bar, so a name typed into the code or a placeholder would show before it.
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
   await page.route('**/api/shop', async (route) => {
     const res = await route.fetch();
-    await new Promise((r) => setTimeout(r, 700));
+    await held;
     await route.fulfill({ response: res, json: { ...(await res.json()), shopName: 'Інша назва' } });
   });
   await page.goto('/');
   const wordmark = page.locator('.n-wordmark').first();
   await expect(wordmark).toBeVisible();
   expect((await wordmark.innerText()).trim()).toBe('');
+  release();
   await expect(wordmark).toHaveText('Інша назва');
   await expect(page).toHaveTitle(/^Інша назва/);
   // the owner's sign-in page (no session) and a page without the wordmark

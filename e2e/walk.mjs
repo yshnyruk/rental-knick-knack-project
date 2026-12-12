@@ -6,13 +6,19 @@ const WEB = process.env.WEB ?? 'http://localhost:5173';
 export const COOKIE = 'nazva_session';
 
 async function api(method, path, { body, cookie } = {}) {
-  const res = await fetch(`${WEB}/api${path}`, {
-    method,
-    headers: { 'content-type': 'application/json', ...(cookie ? { cookie: `${COOKIE}=${cookie}` } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-    // a stalled answer fails here, naming the request, instead of holding the run until its time limit
-    signal: AbortSignal.timeout(20_000),
-  });
+  let res;
+  try {
+    res = await fetch(`${WEB}/api${path}`, {
+      method,
+      headers: { 'content-type': 'application/json', ...(cookie ? { cookie: `${COOKIE}=${cookie}` } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+      // a stalled answer fails after 20 s instead of holding the run until its time limit
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch (e) {
+    // the rejection (a bare TimeoutError, or a refused connection) carries no request of its own
+    throw new Error(`${method} ${path}: ${e instanceof Error ? e.message : e}`, { cause: e });
+  }
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${JSON.stringify(json)}`);
   return { json, headers: res.headers };
