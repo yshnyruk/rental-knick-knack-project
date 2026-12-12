@@ -30,8 +30,11 @@ test('Today shows the pickups card chip and button only when someone picks up', 
   const { costumes } = await (await page.request.get('/api/costumes')).json();
   const booking = await (await page.request.post('/api/bookings', { data: { date: today, costumeIds: [costumes[0].id], customer } })).json();
   await page.request.post('/api/dev/bank/pay', { data: { paymentId: booking.paymentId, scenario: 'pay' } });
-  await page.goto('/admin');
-  await expect(card.getByText('Заброньовано')).toBeVisible();
+  // The bank's confirmation reaches the booking a moment after the pay call returns, so reload until it counts as a pickup.
+  await expect(async () => {
+    await page.goto('/admin');
+    await expect(card.getByText('Заброньовано')).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 15_000 });
   await expect(card.getByText('Відкрити')).toBeVisible();
 });
 
