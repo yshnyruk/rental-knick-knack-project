@@ -12,12 +12,14 @@ import {
   createBooking,
   markFinished,
   markPickedUp,
+  replaceBookingLink,
   swapCostume,
   takeOutOfRental,
   takenOn,
   upcomingLinesFor,
 } from '../services/bookings.js';
-import { cancelOrder, markCollected, markParcelReturned, markReceived, markSent } from '../services/orders.js';
+import { cancelOrder, markCollected, markParcelReturned, markReceived, markSent, replaceOrderLink } from '../services/orders.js';
+import { bookingLink, orderLink } from '../services/messages.js';
 import { loadBooking, loadOrder } from '../services/changes.js';
 import { decideReturn, markCashReturned, markItemsReceived, returnWindowEnd, revealCard } from '../services/returns.js';
 import { markReturnedPersonally } from '../services/refunds.js';
@@ -151,7 +153,7 @@ export async function adminRoutes(app: FastifyInstance) {
       historyOf(prisma, 'BOOKING', id),
       prisma.refund.findMany({ where: { bookingId: id }, orderBy: { createdAt: 'asc' } }),
     ]);
-    return { ...view, customer: contactOf(b), id: b.id, history, refunds } satisfies OwnerBooking<Date>;
+    return { ...view, customer: contactOf(b), id: b.id, link: bookingLink(b.accessToken), history, refunds } satisfies OwnerBooking<Date>;
   });
 
   app.post('/bookings/:id/picked-up', async (req) => {
@@ -168,6 +170,8 @@ export async function adminRoutes(app: FastifyInstance) {
     const r = await cancelBookingLines(id, b.lineIds, { actor: 'OWNER', refundOverride: b.refund, reason: b.reason });
     return r;
   });
+  /** The old guest link stops working; the owner sends the new one. */
+  app.post('/bookings/:id/new-link', async (req) => ({ link: await replaceBookingLink((req.params as { id: string }).id) }));
   app.post('/bookings/:id/swap', async (req) => {
     const { id } = req.params as { id: string };
     const b = z.object({ lineId: z.string(), costumeId: z.string() }).parse(req.body);
@@ -208,7 +212,7 @@ export async function adminRoutes(app: FastifyInstance) {
       })
       .parse(req.body);
     const r = await createBooking({ date: b.date, costumeIds: b.costumeIds, customer: b.customer, source: 'OWNER', ownerMarkedPaid: b.markPaid });
-    return { id: r.booking.id, status: r.booking.status, holdExpiresAt: r.booking.holdExpiresAt };
+    return { id: r.booking.id, status: r.booking.status, holdExpiresAt: r.booking.holdExpiresAt, link: bookingLink(r.booking.accessToken) };
   });
 
   // ---------- O-07/O-08 Orders ----------
@@ -242,9 +246,10 @@ export async function adminRoutes(app: FastifyInstance) {
     const o = await loadOrder(prisma, { id });
     const [view, history] = await Promise.all([orderView(o), historyOf(prisma, 'ORDER', id)]);
     const payments = await prisma.payment.findMany({ where: { orderId: id, status: 'PAID' } });
-    return { ...view, customer: contactOf(o), recipientName: o.recipientName, recipientPhone: o.recipientPhone, id: o.id, history, payments: payments.map((p) => ({ kind: p.kind, amount: p.amount, method: p.method, kept: p.kept, paidAt: p.paidAt })) } satisfies OwnerOrder<Date>;
+    return { ...view, customer: contactOf(o), link: orderLink(o.accessToken), recipientName: o.recipientName, recipientPhone: o.recipientPhone, id: o.id, history, payments: payments.map((p) => ({ kind: p.kind, amount: p.amount, method: p.method, kept: p.kept, paidAt: p.paidAt })) } satisfies OwnerOrder<Date>;
   });
 
+  app.post('/orders/:id/new-link', async (req) => ({ link: await replaceOrderLink((req.params as { id: string }).id) }));
   app.post('/orders/:id/collected', async (req) => {
     await markCollected((req.params as { id: string }).id);
     return { ok: true };

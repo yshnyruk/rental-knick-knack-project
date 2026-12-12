@@ -42,6 +42,10 @@ www.{$DOMAIN} {
 		max_size 64MB
 	}
 
+	# Guest links and payment pages are for whoever was sent the address, never for search engines
+	@private path /b/* /o/* /pay/* /api/*
+	header @private X-Robots-Tag "noindex, nofollow"
+
 	handle /api/* {
 		reverse_proxy api:3100
 	}

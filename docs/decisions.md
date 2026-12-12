@@ -35,6 +35,8 @@ Choices made with the user that the other documents don't carry, newest facts in
 
 - **Browser checks run on Playwright's own headless Chromium** (2026-12-12): `playwright.config.ts` and `e2e/walk-pages.mjs` (`npm run e2e:walk`) use `chromium-headless-shell`, installed by Playwright (`npx playwright install chromium-headless-shell`). Dia is never started by a test, headless included, and nothing opens pages or HTML files for the user with `open`. The earlier setup ran the tests in a headless Dia, and each test run started a second Dia, which macOS shows as a normal app. Attach mode (`DIA_ATTACH`, a remote-debugging port on the user's own signed-in Dia) is removed: any local program could drive that browser. `puppeteer-core` is removed with it.
 
+- **Owner sends the client's page link** (2026-12-12): O-05, O-06 and O-08 show «Посилання для клієнта»: the client's own guest page (`/b/<secret>`, `/o/<secret>`), shortened, with copy, share (where the browser offers it) and «Нове посилання». It is the same link as in the emails, so whoever holds it can view, pay, change, cancel and return, as decided on 8 December (no code, no expiry; the captain chose this over a separate view-and-pay link). «Нове посилання» gives the record a new secret: the old link, emailed copy included, answers not found; history says «Посилання для клієнта замінено» (FR-49); nothing is emailed. Copying is not logged. The 20-minute hold is unchanged. Caddy sends `X-Robots-Tag: noindex, nofollow` on `/b/*`, `/o/*`, `/pay/*`, `/api/*`.
+
 ## Defaults chosen during the build (change if the user disagrees)
 
 - New pickup/return times apply to existing bookings too (UC-08); only amounts are snapshotted per booking (BR-18).

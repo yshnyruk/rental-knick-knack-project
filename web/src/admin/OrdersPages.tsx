@@ -6,6 +6,7 @@ import { Icon } from '../components/Icon';
 import { Empty, ErrorState, Field, Loading, Sheet, TextInput, TopBar, useAction } from '../components/ui';
 import { METHOD_TEXT, ORDER_STATUS } from '../customer/OrderPages';
 import { POST_NAMES, dateTime, dayMonth, formatPhone, kg, kyivIso, money, ownerRefundStatus } from '../lib/format';
+import { ClientLink } from './ClientLink';
 import { History } from './BookingsPages';
 import type { OwnerOrder, OwnerOrderRow as Row } from '../../../shared/wire.js';
 
@@ -147,6 +148,8 @@ export function OwnerOrderPage() {
           <p className="n-meta center mt-2">Якщо товару насправді немає в наявності</p>
         </section>
       )}
+
+      <ClientLink kind="orders" id={o.id} link={o.link} onReplaced={refresh} />
 
       <section className="pad sec"><h2 className="h2" style={{ marginBottom: 12 }}>Історія змін</h2><History items={o.history} /></section>
 
