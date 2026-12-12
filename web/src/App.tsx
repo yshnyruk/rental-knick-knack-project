@@ -11,7 +11,7 @@ import { CartPage, ItemPage, ItemsPage } from './customer/ItemsPages';
 import { OrderCheckoutPage, OrderConfirmedPage, OrderPage } from './customer/OrderPages';
 import { ReturnPage } from './customer/ReturnPage';
 import { MinePage, ProfilePage, SearchPage } from './customer/AccountPages';
-import { Loading } from './components/ui';
+import { Loading, useShopTitle } from './components/ui';
 
 // Owner admin and dev tools are separate chunks: customers never download them.
 const OwnerApp = lazy(() => import('./admin/OwnerApp').then((m) => ({ default: m.OwnerApp })));
@@ -22,6 +22,7 @@ const DevBankPage = lazy(() => import('./dev/DevPage').then((m) => ({ default: m
 const DEV_TOOLS = import.meta.env.DEV || import.meta.env.VITE_DEV_TOOLS === 'true';
 
 export function App() {
+  useShopTitle();
   return (
     <Suspense fallback={<Loading />}>
     <Routes>

@@ -147,12 +147,17 @@ body { overflow-x: clip; }
   .app--detail > .fixed-bottom > * { margin: 0; max-width: none; }
   .app--detail { padding-bottom: var(--space-10); }
 
-  /* the tab bar, at the top */
-  body:not(:has(.owner-shell)) .fixed-bottom:has(> .n-tabbar) { top: var(--space-4); bottom: auto; display: flex; justify-content: center; padding: 0; }
+  /* Customers: the tab bar sits in the shop bar's row, centred between the shop name and the basket, instead of floating in a row above it. The owner's tab bar keeps its own layout (sidebar from 960px). */
+  body:not(:has(.owner-shell)) .fixed-bottom:has(> .n-tabbar) { top: calc(var(--space-3) + 4px); bottom: auto; display: flex; justify-content: center; padding: 0; }
   .fixed-bottom > .n-tabbar { width: 480px; max-width: calc(100% - 32px); margin: 0; }
-  body:has(.fixed-bottom > .n-tabbar):not(:has(.owner-shell)) .app { padding-top: 92px; padding-bottom: var(--space-10); }
-  /* the bar's own page title bar would repeat the window's top: it stays below the tab bar */
-  body:has(.fixed-bottom > .n-tabbar) .app > .n-topbar.sticky { top: 92px; }
+  body:not(:has(.owner-shell)) .fixed-bottom > .n-tabbar { width: 440px; height: 48px; padding: 0 var(--space-2); }
+  body:not(:has(.owner-shell)) .n-tabbar .n-tab { flex-direction: row; justify-content: center; gap: 8px; min-height: 40px; padding: 0; }
+  body:not(:has(.owner-shell)) .n-tabbar .n-tab__ic { width: auto; height: auto; background: none; }
+  body:not(:has(.owner-shell)) .n-tabbar .n-tab.is-active { background: var(--burgundy-tint); }
+  body:has(.fixed-bottom > .n-tabbar):not(:has(.owner-shell)) .app { padding-top: 0; padding-bottom: var(--space-10); }
+  body:has(.owner-shell) .app > .n-topbar.sticky { top: 92px; }
+  body:has(.fixed-bottom > .n-tabbar):not(:has(.owner-shell)) .app > .n-topbar.sticky { top: var(--space-3); }
+  .date-row { justify-content: flex-start; gap: var(--space-4); }
 
   /* sheets are dialogs, not drawers */
   .sheet-root { align-items: center; }
@@ -171,3 +176,9 @@ body { overflow-x: clip; }
 .crop-preview figure { margin: 0; flex: none; display: flex; flex-direction: column; gap: 4px; }
 .crop-box { overflow: hidden; position: relative; border-radius: calc(var(--radius-card) * .6); }
 .crop-box .n-tile { pointer-events: none; }
+
+/* O-06 step bars and label. The label is not upper-cased: the capital Cyrillic "З" of "з" reads as a digit 3 here ("КРОК 1 3 4"). */
+.steps { display: flex; gap: 6px; padding: 0 var(--space-4); margin-top: 4px; }
+.steps i { flex: 1; height: 4px; border-radius: 2px; background: var(--hairline); }
+.steps i.on { background: var(--burgundy); }
+.n-label--lower { text-transform: none; letter-spacing: .06em; }

@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { useMe } from '../api/hooks';
 import { Icon, type IconName } from '../components/Icon';
-import { Loading } from '../components/ui';
+import { Loading, ShopName } from '../components/ui';
 import { SignInForm } from '../customer/AccountPages';
 import { TodayPage } from './TodayPage';
 import { BookingsPage, OccupancyPage, OwnerBookingPage } from './BookingsPages';
@@ -50,7 +50,7 @@ function SignIn() {
   return (
     <main className="app">
       <section className="pad center stack" style={{ marginTop: 96, alignItems: 'center' }}>
-        <span className="n-wordmark">Evvv</span>
+        <span className="n-wordmark"><ShopName /></span>
         <h1 className="h1">Кабінет власниці</h1>
       </section>
       <section className="pad sec"><SignInForm as="owner" onDone={() => nav('/admin')} /></section>

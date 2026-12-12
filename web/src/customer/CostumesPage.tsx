@@ -5,7 +5,7 @@ import { api, qs } from '../api/client';
 import { useShop, type Costume } from '../api/hooks';
 import { Icon } from '../components/Icon';
 import { Calendar } from '../components/Calendar';
-import { Empty, ErrorState, Loading, Photo, Sheet } from '../components/ui';
+import { Empty, ErrorState, Loading, Photo, Sheet, ShopName } from '../components/ui';
 import { ages, dayMonth, heights } from '../lib/format';
 import { basket, setBookingDate } from '../lib/store';
 import { tileSize } from './tiles';
@@ -74,7 +74,7 @@ export function CostumesPage() {
         ))}
       </div>
 
-      <div className="pad between" style={{ marginTop: 14 }}>
+      <div className="pad between date-row" style={{ marginTop: 14 }}>
         <button className={`n-chip n-chip--date n-glass ${validDate ? 'is-set' : ''}`} onClick={() => setDateOpen(true)} aria-label={validDate ? `Дата оренди: ${dayMonth(validDate)}, змінити` : 'Оберіть дату'}>
           <Icon name="calendar" sm />
           {validDate ? dayMonth(validDate) : 'Оберіть дату'}
@@ -136,7 +136,7 @@ export function TopBarWithBasket() {
   const nav = useNavigate();
   return (
     <header className="n-topbar n-glass" style={{ position: 'relative' }}>
-      <span className="n-wordmark">Evvv</span>
+      <span className="n-wordmark"><ShopName /></span>
       <button className="n-btn n-btn--ghost n-btn--icon" aria-label={`Бронювання: ${b.costumeIds.length}`} style={{ position: 'relative' }} onClick={() => nav('/basket')}>
         <Icon name="hanger" />
         {b.costumeIds.length > 0 && (

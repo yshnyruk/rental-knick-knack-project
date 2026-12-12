@@ -2,7 +2,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { Icon } from '../components/Icon';
-import { Empty, ErrorState, Loading } from '../components/ui';
+import { Empty, ErrorState, Loading, ShopName } from '../components/ui';
 import { POST_NAMES, dayMonth, kyivIso, plural, shortName, weekdayDayMonth } from '../lib/format';
 
 interface Today {
@@ -35,7 +35,7 @@ export function TodayPage() {
   return (
     <main className="app">
       <header className="n-topbar n-glass">
-        <span className="n-wordmark">Evvv</span>
+        <span className="n-wordmark"><ShopName /></span>
         <Link className="n-btn n-btn--primary n-btn--sm" to="/admin/bookings/new"><Icon name="plus" sm />Бронювання</Link>
       </header>
       <section className="pad" style={{ marginTop: 20 }}>
@@ -65,7 +65,7 @@ export function TodayPage() {
             <span className="n-meta">
               {t.pickups.length ? `${shortName(t.pickups[0].name)} — ${t.pickups[0].costumes.join(', ')}${t.pickups.length > 1 ? ` · ще ${t.pickups.length - 1} ${plural(t.pickups.length - 1, 'клієнт', 'клієнти', 'клієнтів')}` : ''}` : 'Немає видач'}
             </span>
-            <div className="task__foot"><span className="n-pill n-pill--brand">Заброньовано</span><span className="n-btn n-btn--secondary n-btn--sm">Відкрити</span></div>
+            {t.pickups.length > 0 && <div className="task__foot"><span className="n-pill n-pill--brand">Заброньовано</span><span className="n-btn n-btn--secondary n-btn--sm">Відкрити</span></div>}
           </Link>
           <Link className="task" to="/admin/bookings?status=PICKED_UP">
             <span className="n-label">Повернення</span>
