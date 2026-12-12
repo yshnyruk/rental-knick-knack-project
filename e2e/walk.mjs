@@ -16,7 +16,7 @@ async function api(method, path, { body, cookie } = {}) {
   return { json, headers: res.headers };
 }
 
-async function signIn(email, as) {
+export async function signIn(email, as) {
   let json;
   // a code was asked for a moment ago (an earlier run): wait out the resend delay
   for (let tries = 0; !json; tries++) {

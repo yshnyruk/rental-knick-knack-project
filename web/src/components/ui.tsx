@@ -7,11 +7,15 @@ import { useShop } from '../api/hooks';
 
 /** The shop's name from settings. Nothing is drawn until it has loaded, so no other name flashes first. */
 export function ShopName() {
+  return <>{useShop().data?.shopName ?? '\u00a0'}</>;
+}
+
+/** The browser tab's title, for every page: pages opened directly (email links, payment, owner pages) draw no wordmark. */
+export function useShopTitle() {
   const name = useShop().data?.shopName;
   useEffect(() => {
     if (name) document.title = `${name} — костюми та вироби`;
   }, [name]);
-  return <>{name ?? '\u00a0'}</>;
 }
 
 // ---------- photo with the design's placeholder photography ----------
