@@ -10,6 +10,8 @@ async function api(method, path, { body, cookie } = {}) {
     method,
     headers: { 'content-type': 'application/json', ...(cookie ? { cookie: `${COOKIE}=${cookie}` } : {}) },
     body: body ? JSON.stringify(body) : undefined,
+    // a stalled answer fails here, naming the request, instead of holding the run until its time limit
+    signal: AbortSignal.timeout(20_000),
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${JSON.stringify(json)}`);
