@@ -3,7 +3,7 @@
  * and which records no longer need their link.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { addLink, deviceLinks, isClosed, LINKS_KEY, MAX_DEVICE_LINKS, parseLinks, type DeviceLink } from '../src/lib/deviceLinks';
+import { addLink, deviceLinks, isClosed, isOrderDone, LINKS_KEY, MAX_DEVICE_LINKS, parseLinks, type DeviceLink } from '../src/lib/deviceLinks';
 
 // 24 random bytes in base64url, as the server makes them
 const token = (n: number) => `Tk${String(n).padStart(2, '0')}`.padEnd(32, 'q');
@@ -66,9 +66,9 @@ describe('isClosed', () => {
     for (const s of ['AWAITING_PAYMENT', 'BOOKED', 'PICKED_UP']) expect(isClosed('b', s), s).toBe(false);
   });
 
-  it('closes canceled, returned and fully received orders only', () => {
-    for (const s of ['CANCELED', 'RETURNED', 'RECEIVED']) expect(isClosed('o', s), s).toBe(true);
-    for (const s of ['AWAITING_PAYMENT', 'PLACED', 'COLLECTED', 'SENT']) expect(isClosed('o', s), s).toBe(false);
+  it('closes canceled and returned orders only', () => {
+    for (const s of ['CANCELED', 'RETURNED']) expect(isClosed('o', s), s).toBe(true);
+    for (const s of ['AWAITING_PAYMENT', 'PLACED', 'COLLECTED', 'SENT', 'RECEIVED']) expect(isClosed('o', s), s).toBe(false);
   });
 
   it('does not read a booking status as an order status', () => {
@@ -107,5 +107,26 @@ describe('the stored list across tabs', () => {
     storage.delete(LINKS_KEY); // the other tab signed out
     deviceLinks.remember('b', token(2));
     expect(kept()).toEqual([token(2)]);
+  });
+});
+
+describe('isOrderDone', () => {
+  const order = (status: string, canReturn: boolean, returns: string[] = []) => ({ status, canReturn, returns: returns.map((status) => ({ status })) });
+
+  it('keeps a collected or received order while a return can still be asked for', () => {
+    for (const s of ['COLLECTED', 'RECEIVED']) expect(isOrderDone(order(s, true)), s).toBe(false);
+  });
+
+  it('keeps it while a return is open, even once the window has passed', () => {
+    for (const r of ['REQUESTED', 'APPROVED', 'ITEMS_RECEIVED']) expect(isOrderDone(order('RECEIVED', false, [r])), r).toBe(false);
+  });
+
+  it('drops it when nothing can be returned and no return is open', () => {
+    for (const s of ['COLLECTED', 'RECEIVED']) expect(isOrderDone(order(s, false, ['REJECTED', 'REFUNDED'])), s).toBe(true);
+  });
+
+  it('drops canceled and returned orders whatever the window says, and keeps orders still on their way', () => {
+    for (const s of ['CANCELED', 'RETURNED']) expect(isOrderDone(order(s, true)), s).toBe(true);
+    for (const s of ['PLACED', 'SENT', 'AWAITING_PAYMENT']) expect(isOrderDone(order(s, false)), s).toBe(false);
   });
 });
