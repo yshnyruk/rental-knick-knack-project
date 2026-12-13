@@ -234,21 +234,30 @@ async function ownerAtStepFour(page: Page, baseURL: string, client: { name: stri
   await page.getByRole('button', { name: /^Надіслати посилання на оплату/ }).click();
 }
 
-// Step 4 may promise MT-01 only when the owner typed an email: BR-31 sends nothing to a booking without one.
+// Step 4 may promise the MT-01 confirmation only when the owner typed an email: BR-31 sends nothing to a booking without one.
+// The owner reads messages named in words: no document code on these screens (decisions.md, «No document codes in what people see»).
+const DOC_CODE = /\b(?:MT|BR|FR|UC|BP)-\d/;
 test('the owner, entering a booking without an email, is told on step 4 and when done to send the client the link', async ({ page, baseURL }) => {
   await ownerAtStepFour(page, baseURL!, { name: 'Без Листа', phone: '0671234570' });
-  await expect(page.getByText('Email не вказано — MT-01 не надсилаємо. Після створення надішліть клієнтові посилання на бронювання.')).toBeVisible();
-  await expect(page.getByText('Клієнт отримає MT-01')).toHaveCount(0);
+  await expect(page.getByText('Email не вказано — підтвердження не надсилаємо. Після створення надішліть клієнтові посилання на бронювання.')).toBeVisible();
+  await expect(page.getByText('Клієнт отримає підтвердження')).toHaveCount(0);
+  await expect(page.getByText(DOC_CODE)).toHaveCount(0);
   const create = page.getByRole('button', { name: 'Створити', exact: true });
   await expect(create).toBeVisible();
   await create.click();
   await expect(page.getByText('Без email — надішліть клієнтові посилання')).toBeVisible();
   await expect(page.getByText('повідомлення не надіслано')).toHaveCount(0);
+  await expect(page.getByText(DOC_CODE)).toHaveCount(0);
 });
 
-test('the owner, entering a booking with an email, is told on step 4 that the client gets MT-01', async ({ page, baseURL }) => {
+test('the owner, entering a booking with an email, is told on step 4 and when done that the client gets the confirmation', async ({ page, baseURL }) => {
   await ownerAtStepFour(page, baseURL!, { name: 'З Листом', phone: '0671234571', email: 'owner-entered@example.com' });
-  await expect(page.getByText('Клієнт отримає MT-01 із посиланням на бронювання.')).toBeVisible();
+  await expect(page.getByText('Клієнт отримає підтвердження на email із посиланням на бронювання.')).toBeVisible();
   await expect(page.getByText('Email не вказано')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Створити й надіслати', exact: true })).toBeVisible();
+  await expect(page.getByText(DOC_CODE)).toHaveCount(0);
+  const create = page.getByRole('button', { name: 'Створити й надіслати', exact: true });
+  await expect(create).toBeVisible();
+  await create.click();
+  await expect(page.getByText('Підтвердження надіслано на email')).toBeVisible();
+  await expect(page.getByText(DOC_CODE)).toHaveCount(0);
 });
