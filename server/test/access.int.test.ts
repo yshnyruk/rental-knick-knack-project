@@ -94,6 +94,35 @@ describe('the owner replaces a client page link', () => {
     expect(history.map((h: { action: string }) => h.action)).toContain('Посилання для клієнта замінено');
   });
 
+  it('is not handed out again by a booking payment started before the replacement', async () => {
+    const [a] = await costumeIds();
+    const b = await book(day(5), [a]);
+    const cookie = await ownerCookie();
+    const { id } = await prisma.booking.findUniqueOrThrow({ where: { accessToken: b.token } });
+    const fresh = (await call('POST', `/admin/bookings/${id}/new-link`, {}, cookie)).body.link as string;
+
+    // whoever held the old link pays, or opens the payment page: it gives no way to the new link
+    expect((await pay(b.paymentId)).status).toBe(200);
+    const info = (await call('GET', `/payments/${b.paymentId}`)).body;
+    expect(info.status).toBe('PAID');
+    expect(info.bookingToken).toBeNull();
+    expect(JSON.stringify(info)).not.toContain(fresh.split('/').pop()!);
+  });
+
+  it('is not handed out again by an order payment started before the replacement', async () => {
+    const item = (await prisma.item.findFirstOrThrow({ where: { stock: { gt: 0 } } })).id;
+    const o = await call('POST', '/orders', { lines: [{ itemId: item, quantity: 1 }], fulfilment: 'PICKUP', paymentMethod: 'ONLINE', customer: { name: 'Олена', phone: '0671234567', email: 'olena@example.com' } });
+    const cookie = await ownerCookie();
+    const { id } = await prisma.order.findUniqueOrThrow({ where: { accessToken: o.body.token } });
+    const fresh = (await call('POST', `/admin/orders/${id}/new-link`, {}, cookie)).body.link as string;
+
+    expect((await pay(o.body.paymentId)).status).toBe(200);
+    const info = (await call('GET', `/payments/${o.body.paymentId}`)).body;
+    expect(info.status).toBe('PAID');
+    expect(info.orderToken).toBeNull();
+    expect(JSON.stringify(info)).not.toContain(fresh.split('/').pop()!);
+  });
+
   it('is for the owner only, and a refused try leaves the link as it was', async () => {
     const [a] = await costumeIds();
     const { token } = await book(day(5), [a]);

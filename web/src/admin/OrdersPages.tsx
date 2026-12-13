@@ -110,6 +110,8 @@ export function OwnerOrderPage() {
         {left !== null && <div className={`note ${left <= 1 ? 'note--warn' : ''} mt-3`}><Icon name="clock" sm /><span>{left <= 1 ? 'Останній день' : `Залишилось ${left} дн.`} · до {dayMonth(kyivIso(o.pickupDeadline!))}. Якщо не заберуть, замовлення скасується автоматично.</span></div>}
       </section>
 
+      <ClientLink kind="orders" id={o.id} link={o.link} onReplaced={refresh} />
+
       <section className="pad sec">
         <h2 className="h2" style={{ marginBottom: 12 }}>Товари</h2>
         <div className="card">
@@ -148,8 +150,6 @@ export function OwnerOrderPage() {
           <p className="n-meta center mt-2">Якщо товару насправді немає в наявності</p>
         </section>
       )}
-
-      <ClientLink kind="orders" id={o.id} link={o.link} onReplaced={refresh} />
 
       <section className="pad sec"><h2 className="h2" style={{ marginBottom: 12 }}>Історія змін</h2><History items={o.history} /></section>
 

@@ -40,7 +40,7 @@ export function PaymentPage() {
     if (p?.status !== 'PAID') return;
     if (p.late) return setState('failed'); // paid after the hold ran out: refunded automatically (BR-29)
     if (p.bookingToken) nav(`/b/${p.bookingToken}/time`, { replace: true });
-    else nav(`/o/${p.orderToken}/confirmed`, { replace: true });
+    else if (p.orderToken) nav(`/o/${p.orderToken}/confirmed`, { replace: true });
   }, [q.data]);
 
   if (q.isLoading) return <Loading />;
@@ -64,6 +64,19 @@ export function PaymentPage() {
       setState('failed');
     }
   };
+
+  // Paid, but the owner has since replaced the link, so this page has nowhere to send the payer
+  if (p.status === 'PAID' && !p.late && !p.bookingToken && !p.orderToken) {
+    return (
+      <main className="app">
+        <TopBar back="/" title="Оплата" />
+        <section className="pad sec stack center">
+          <p className="h2">Оплачено</p>
+          <p className="body">Оплату отримано. Нове посилання на {p.bookingDate ? 'бронювання' : 'замовлення'} вам надішле власниця.</p>
+        </section>
+      </main>
+    );
+  }
 
   if (expired && p.status !== 'PAID') {
     return (

@@ -241,11 +241,11 @@ export async function cancelBookingLines(bookingId: string, lineIds: string[] | 
 
 /**
  * The owner gives the client a new guest link; the old one, emailed copy included, answers not found.
- * The access token is not stored anywhere else, so nothing else needs to change with it.
+ * linkReplacedAt keeps payments started before this from handing the new link to whoever holds their id (checkoutInfo).
  */
 export async function replaceBookingLink(bookingId: string) {
   return changeBooking(bookingId, async (b, tx) => {
-    const { accessToken } = await tx.booking.update({ where: { id: b.id }, data: { accessToken: randomToken() } });
+    const { accessToken } = await tx.booking.update({ where: { id: b.id }, data: { accessToken: randomToken(), linkReplacedAt: new Date() } });
     await log(tx, 'BOOKING', b.id, 'Посилання для клієнта замінено', 'OWNER');
     return bookingLink(accessToken);
   });

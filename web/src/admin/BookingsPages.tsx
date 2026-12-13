@@ -230,6 +230,8 @@ export function OwnerBookingPage() {
         )}
       </section>
 
+      <ClientLink kind="bookings" id={b.id} link={b.link} onReplaced={refresh} />
+
       <section className="pad sec">
         <h2 className="h2" style={{ marginBottom: 12 }}>Костюми</h2>
         <div className="n-list">
@@ -272,8 +274,6 @@ export function OwnerBookingPage() {
           ))}
         </section>
       )}
-
-      <ClientLink kind="bookings" id={b.id} link={b.link} onReplaced={refresh} />
 
       <section className="pad sec">
         <h2 className="h2" style={{ marginBottom: 12 }}>Історія змін</h2>
