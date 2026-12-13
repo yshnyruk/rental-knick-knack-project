@@ -44,6 +44,7 @@ Choices made with the user that the other documents don't carry, newest facts in
 - New pickup/return times apply to existing bookings too (UC-08); only amounts are snapshotted per booking (BR-18).
 - MT-05 is not sent when an unpaid website hold expires; it is sent for owner-entered bookings, which already got MT-01.
 - Owner-entered bookings don't send MT-04 to the owner.
+- O-06 step 4 follows the email, since BR-31 sends nothing to a booking without one (BR-52's «MT-01 is sent either way» holds only with an email). With an email it says «Клієнт отримає MT-01 із посиланням на бронювання.». Without one, or with only spaces, it says «Email не вказано — MT-01 не надсилаємо. Після створення надішліть клієнтові посилання на бронювання.», and «Надіслати посилання на оплату» creates with «Створити» instead of «Створити й надіслати». The done screen and the server are unchanged.
 - A refund of a fee the owner marked as paid can't go through the provider: it becomes a "manual" refund shown in O-10.
 - The site sends a Content-Security-Policy (deploy/Caddyfile): its own files and Google Fonts only. Anything loaded from elsewhere must be added there. The browser tests send the same policy (they read it from the Caddyfile); `npm run dev` doesn't.
 - Order numbers start at 1001. "Busy" costume tiles stay clickable, so a customer can pick another day.

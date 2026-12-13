@@ -207,19 +207,48 @@ test('an owner-entered booking without an email, paid from its link, says the cl
   await expect(page.getByText('Підтвердження надіслано на')).toHaveCount(0);
 });
 
-test('the owner, finishing a booking without an email, is told to send the client the link', async ({ page, baseURL }) => {
-  await page.context().addCookies([{ name: COOKIE, value: await ownerCookie(), url: baseURL! }]);
+/**
+ * O-06 up to step 4 with «Надіслати посилання на оплату» picked, on next month's first day with a free costume. Never today, so nothing booked here
+ * lands on the owner's Today card, which the Today test after this file reads. The day comes from the availability API, because the calendar draws
+ * every day green until that month's availability arrives, and a click in that moment can land on a day that turns out full.
+ */
+async function ownerAtStepFour(page: Page, baseURL: string, client: { name: string; phone: string; email?: string }) {
+  await page.context().addCookies([{ name: COOKIE, value: await ownerCookie(), url: baseURL }]);
+  const { today } = (await (await page.request.get('/api/shop')).json()) as { today: string };
+  const next = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 1));
+  const month = next.toISOString().slice(0, 7);
+  const { total, taken } = (await (await page.request.get(`/api/admin/availability?month=${month}`)).json()) as { total: number; taken: Record<string, number> };
+  const days = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0)).getUTCDate();
+  const day = Array.from({ length: days }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`).find((d) => (taken[d] ?? 0) < total);
+  expect(day, `a day in ${month} with a free costume`).toBeDefined();
   await page.goto('/admin/bookings/new');
-  // next month, never today: a paid booking for today would show on the owner's Today card and fail the Today test after this file
   await page.getByRole('button', { name: 'Наступний місяць' }).click();
-  await page.locator('.n-day.is-free').first().click();
+  await page.getByRole('button', { name: day!, exact: true }).click();
   await page.getByRole('button', { name: /^Далі/ }).click();
   await page.locator('.n-listrow[aria-pressed]').first().click();
   await page.getByRole('button', { name: /^Далі/ }).click();
-  await page.getByLabel("Ім'я").fill('Без Листа');
-  await page.getByLabel('Телефон').fill('0671234570');
+  await page.getByLabel("Ім'я").fill(client.name);
+  await page.getByLabel('Телефон').fill(client.phone);
+  if (client.email) await page.getByLabel(/^Email/).fill(client.email);
   await page.getByRole('button', { name: 'Далі' }).click();
-  await page.getByRole('button', { name: 'Створити' }).click();
+  await page.getByRole('button', { name: /^Надіслати посилання на оплату/ }).click();
+}
+
+// Step 4 may promise MT-01 only when the owner typed an email: BR-31 sends nothing to a booking without one.
+test('the owner, entering a booking without an email, is told on step 4 and when done to send the client the link', async ({ page, baseURL }) => {
+  await ownerAtStepFour(page, baseURL!, { name: 'Без Листа', phone: '0671234570' });
+  await expect(page.getByText('Email не вказано — MT-01 не надсилаємо. Після створення надішліть клієнтові посилання на бронювання.')).toBeVisible();
+  await expect(page.getByText('Клієнт отримає MT-01')).toHaveCount(0);
+  const create = page.getByRole('button', { name: 'Створити', exact: true });
+  await expect(create).toBeVisible();
+  await create.click();
   await expect(page.getByText('Без email — надішліть клієнтові посилання')).toBeVisible();
   await expect(page.getByText('повідомлення не надіслано')).toHaveCount(0);
+});
+
+test('the owner, entering a booking with an email, is told on step 4 that the client gets MT-01', async ({ page, baseURL }) => {
+  await ownerAtStepFour(page, baseURL!, { name: 'З Листом', phone: '0671234571', email: 'owner-entered@example.com' });
+  await expect(page.getByText('Клієнт отримає MT-01 із посиланням на бронювання.')).toBeVisible();
+  await expect(page.getByText('Email не вказано')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Створити й надіслати', exact: true })).toBeVisible();
 });

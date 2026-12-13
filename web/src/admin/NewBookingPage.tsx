@@ -37,6 +37,8 @@ export function NewBookingPage() {
   const s = shop.data;
   const names = free.data?.filter((c) => picked.includes(c.id)).map((c) => c.name) ?? [];
   const fee = picked.length * s.bookingFee;
+  // BR-31: a booking entered without an email gets no message (the server counts a blank one as none), so MT-01 is promised only with one.
+  const hasEmail = !!contact.email.trim();
 
   const submit = async () => {
     setBusy(true);
@@ -65,7 +67,7 @@ export function NewBookingPage() {
           <p className="n-meta">{names.join(', ')}</p>
           <div className="n-row-h" style={{ justifyContent: 'center' }}>
             {created.status === 'BOOKED' ? <span className="n-pill n-pill--success">Позначено як оплачене</span> : <span className="n-pill n-pill--warning">Очікує оплати · 20 хв</span>}
-            <span className="n-pill n-pill--neutral">{contact.email.trim() ? 'MT-01 надіслано на email' : 'Без email — надішліть клієнтові посилання'}</span>
+            <span className="n-pill n-pill--neutral">{hasEmail ? 'MT-01 надіслано на email' : 'Без email — надішліть клієнтові посилання'}</span>
           </div>
         </section>
         <ClientLink kind="bookings" id={created.id} link={created.link} />
@@ -138,7 +140,7 @@ export function NewBookingPage() {
           </div>
           <Radio on={markPaid} onClick={() => setMarkPaid(true)} title="Позначити як оплачене">Клієнт уже заплатив вам напряму</Radio>
           <Radio on={!markPaid} onClick={() => setMarkPaid(false)} title="Надіслати посилання на оплату">Костюми тримаємо 20 хвилин. Без оплати бронювання скасується.</Radio>
-          <p className="n-meta">Клієнт отримає MT-01 із посиланням на бронювання.</p>
+          <p className="n-meta">{hasEmail ? 'Клієнт отримає MT-01 із посиланням на бронювання.' : 'Email не вказано — MT-01 не надсилаємо. Після створення надішліть клієнтові посилання на бронювання.'}</p>
         </section>
       )}
 
@@ -147,7 +149,7 @@ export function NewBookingPage() {
           {step === 1 && <button className="n-btn n-btn--primary n-btn--owner n-btn--block" disabled={!date} onClick={() => setStep(2)}>Далі{date ? ` · ${dayMonth(date)}` : ''}</button>}
           {step === 2 && <button className="n-btn n-btn--primary n-btn--owner n-btn--block" disabled={!picked.length} onClick={() => setStep(3)}>Далі · {picked.length} {picked.length === 1 ? 'костюм' : picked.length < 5 ? 'костюми' : 'костюмів'}</button>}
           {step === 3 && <button className="n-btn n-btn--primary n-btn--owner n-btn--block" onClick={() => { const e = validateContact(contact, false); setErrors(e); if (!Object.keys(e).length) setStep(4); }}>Далі</button>}
-          {step === 4 && <button className="n-btn n-btn--primary n-btn--owner n-btn--block" disabled={busy} onClick={submit}>{markPaid ? 'Створити' : 'Створити й надіслати'}</button>}
+          {step === 4 && <button className="n-btn n-btn--primary n-btn--owner n-btn--block" disabled={busy} onClick={submit}>{markPaid || !hasEmail ? 'Створити' : 'Створити й надіслати'}</button>}
         </div>
       </div>
     </main>
