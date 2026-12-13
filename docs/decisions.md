@@ -33,6 +33,8 @@ Choices made with the user that the other documents don't carry, newest facts in
 
 - **Holds** (2026-12-11, `services/holds.ts`): `services/payments.ts` deals with payments and invoices and meets a booking or order only as a hold: confirm when paid in time, a label for texts, a history note, and the list of overdue holds to cancel. Booking and order are its two adapters; a new payable thing adds a third.
 
+- **Browser checks run on Playwright's own headless Chromium** (2026-12-12): `playwright.config.ts` and `e2e/walk-pages.mjs` (`npm run e2e:walk`) use `chromium-headless-shell`, installed by Playwright (`npx playwright install chromium-headless-shell`). Dia is never started by a test, headless included, and nothing opens pages or HTML files for the user with `open`. The earlier setup ran the tests in a headless Dia, and each test run started a second Dia, which macOS shows as a normal app. Attach mode (`DIA_ATTACH`, a remote-debugging port on the captain's own signed-in browser) is removed: any local program could drive that browser. `puppeteer-core` is removed with it.
+
 ## Defaults chosen during the build (change if the user disagrees)
 
 - New pickup/return times apply to existing bookings too (UC-08); only amounts are snapshotted per booking (BR-18).
