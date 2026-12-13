@@ -14,7 +14,7 @@
     "dev:server": "npm run dev -w server",
     "dev:web": "npm run dev -w web",
     "build": "npm run build -w server && npm run build -w web",
-    "test": "npm test -w server",
+    "test": "npm test -w server && npm test -w web",
     "e2e": "playwright test",
     "typecheck": "npm run typecheck -w server && npm run typecheck -w web",
     "e2e:serve": "node e2e/serve.mjs",

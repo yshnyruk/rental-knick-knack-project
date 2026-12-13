@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { useShop } from '../api/hooks';
 import { Icon, type IconName } from '../components/Icon';
-import { Sheet } from '../components/ui';
+import { ErrorState, Sheet } from '../components/ui';
 import { formatPhone } from '../lib/format';
 
 /** "Зв'язатися з нами" sheet (design: Contact). */
@@ -29,5 +30,16 @@ export function ContactSheet({ open, onClose }: { open: boolean; onClose: () => 
         ))}
       </div>
     </Sheet>
+  );
+}
+
+/** What a guest page shows when it cannot load; a link that answers not found (replaced, or never ours) offers a way to reach the shop. */
+export function GuestError({ error, retry }: { error: unknown; retry?: () => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <ErrorState error={error} retry={retry} onContact={() => setOpen(true)} />
+      <ContactSheet open={open} onClose={() => setOpen(false)} />
+    </>
   );
 }

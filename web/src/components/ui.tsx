@@ -169,7 +169,7 @@ export function Loading({ rows = 3 }: { rows?: number }) {
   );
 }
 
-export function ErrorState({ error, retry }: { error: unknown; retry?: () => void }) {
+export function ErrorState({ error, retry, onContact }: { error: unknown; retry?: () => void; onContact?: () => void }) {
   const offline = error instanceof ApiError && error.code === 'offline';
   const notFound = error instanceof ApiError && error.status === 404;
   return (
@@ -178,7 +178,8 @@ export function ErrorState({ error, retry }: { error: unknown; retry?: () => voi
         icon="info"
         title={offline ? 'Немає з\'єднання' : notFound ? 'Не знайдено' : 'Щось пішло не так'}
         body={error instanceof ApiError && !offline ? error.message : undefined}
-        action={retry && !notFound ? <button className="n-btn n-btn--secondary n-btn--sm" onClick={retry}>Повторити</button> : undefined}
+        action={retry && !notFound ? <button className="n-btn n-btn--secondary n-btn--sm" onClick={retry}>Повторити</button>
+          : notFound && onContact ? <button className="n-btn n-btn--secondary n-btn--sm" onClick={onContact}>Напишіть нам</button> : undefined}
       />
     </div>
   );

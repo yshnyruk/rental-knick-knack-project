@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { Icon } from '../components/Icon';
 import { Countdown, ErrorState, Loading, TopBar, useCountdown } from '../components/ui';
+import { deviceLinks } from '../lib/deviceLinks';
 import { dayMonth, money } from '../lib/format';
 import type { Checkout, PaymentInfo } from '../../../shared/wire.js';
 
@@ -39,8 +40,13 @@ export function PaymentPage() {
     const p = q.data;
     if (p?.status !== 'PAID') return;
     if (p.late) return setState('failed'); // paid after the hold ran out: refunded automatically (BR-29)
-    if (p.bookingToken) nav(`/b/${p.bookingToken}/time`, { replace: true });
-    else if (p.orderToken) nav(`/o/${p.orderToken}/confirmed`, { replace: true });
+    if (p.bookingToken) {
+      deviceLinks.remember('b', p.bookingToken);
+      nav(`/b/${p.bookingToken}/time`, { replace: true });
+    } else if (p.orderToken) {
+      deviceLinks.remember('o', p.orderToken);
+      nav(`/o/${p.orderToken}/confirmed`, { replace: true });
+    }
   }, [q.data]);
 
   if (q.isLoading) return <Loading />;
@@ -121,7 +127,7 @@ export function PaymentPage() {
       )}
       {bankTimedOut && (
         <div className="pad mt-3">
-          <div className="note"><Icon name="info" sm /><span><b>Банк ще не підтвердив оплату.</b> Якщо гроші списано, {p.bookingDate ? 'бронювання' : 'замовлення'} підтвердиться автоматично, і ми надішлемо повідомлення. Не платіть повторно.</span></div>
+          <div className="note"><Icon name="info" sm /><span><b>Банк ще не підтвердив оплату.</b> Якщо гроші списано, {p.bookingDate ? 'бронювання' : 'замовлення'} підтвердиться автоматично. Не платіть повторно — завітайте на цю сторінку трохи пізніше.</span></div>
         </div>
       )}
       <section className="pad sec center">

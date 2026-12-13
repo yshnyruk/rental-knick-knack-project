@@ -4,12 +4,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../api/client';
 import { useShop } from '../api/hooks';
 import { Icon } from '../components/Icon';
-import { Countdown, ErrorState, Field, Loading, Photo, Radio, Sheet, Stepper, TextInput, TopBar, useAction, useToast } from '../components/ui';
+import { deviceLinks } from '../lib/deviceLinks';
+import { YourLink } from '../components/PageLink';
+import { Countdown, Field, Loading, Photo, Radio, Sheet, Stepper, TextInput, TopBar, useAction, useToast } from '../components/ui';
 import { POST_NAMES, dateTime, dayMonth, kg, kyivIso, money } from '../lib/format';
 import { cart, contact } from '../lib/store';
 import { ContactFields, useContactForm, validateContact, type Errors } from './CheckoutPage';
 import { useCartItems } from './ItemsPages';
-import { ContactSheet } from './ContactSheet';
+import { ContactSheet, GuestError } from './ContactSheet';
 import type { Fulfilment, OrderPaymentMethod as Method, OrderView } from '../../../shared/wire.js';
 
 export type { OrderView };
@@ -82,6 +84,7 @@ export function OrderCheckoutPage() {
       });
       placed.current = true;
       cart.set({ lines: {} });
+      if (!r.paymentId) deviceLinks.remember('o', r.token); // unpaid cash order: placed, so the link is already theirs
       nav(r.paymentId ? `/pay/${r.paymentId}` : `/o/${r.token}/confirmed`);
     } catch (err) {
       if (err instanceof ApiError) {
@@ -185,7 +188,8 @@ export const ORDER_STATUS: Record<OrderView['status'], [string, string]> = {
 };
 export const METHOD_TEXT: Record<Method, string> = { ONLINE: 'Оплачено онлайн', CASH_ON_PICKUP: 'Готівкою при самовивозі', CASH_ON_DELIVERY: 'Накладений платіж' };
 
-export const useOrder = (token?: string) => useQuery({ queryKey: ['order', token], queryFn: () => api.get<OrderView>(`/orders/${token}`) });
+export const useOrder = (token?: string, opts: { enabled?: boolean; fresh?: boolean } = {}) =>
+  useQuery({ queryKey: ['order', token], queryFn: () => api.get<OrderView>(`/orders/${token}`), enabled: opts.enabled ?? true, refetchOnMount: opts.fresh ? 'always' : true });
 const activeLines = (o: OrderView) => o.lines.filter((l) => l.quantity > l.canceledQty);
 const qtyText = (name: string, q: number) => (q > 1 ? `${name} × ${q}` : name);
 
@@ -216,7 +220,7 @@ export function OrderConfirmedPage() {
   const [contactOpen, setContactOpen] = useState(false);
   const shop = useShop();
   if (q.isLoading) return <Loading />;
-  if (q.error) return <ErrorState error={q.error} />;
+  if (q.error) return <GuestError error={q.error} />;
   const o = q.data!;
   return (
     <main className="app">
@@ -234,6 +238,7 @@ export function OrderConfirmedPage() {
         )}
         {o.sentTo && <div className="info"><Icon name="chat" /><span>Підтвердження надіслано на {o.sentTo}</span></div>}
       </section>
+      <YourLink kind="o" token={token!} emailed={!!o.sentTo} />
       <section className="pad sec stack">
         <Link className="n-btn n-btn--primary n-btn--block" to={`/o/${token}`}>Переглянути замовлення</Link>
         <Link className="n-btn n-btn--secondary n-btn--block" to="/items">До виробів</Link>
@@ -255,7 +260,7 @@ export function OrderPage() {
   const [cancelSel, setCancelSel] = useState<Record<string, number> | null>(null);
   const [contactOpen, setContactOpen] = useState(false);
   if (q.isLoading) return <Loading />;
-  if (q.error) return <ErrorState error={q.error} retry={() => q.refetch()} />;
+  if (q.error) return <GuestError error={q.error} retry={() => q.refetch()} />;
   const o = q.data!;
   const [statusText, tone] = ORDER_STATUS[o.status];
   const lines = o.status === 'CANCELED' ? o.lines : activeLines(o);

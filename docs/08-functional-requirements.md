@@ -33,8 +33,8 @@ UC → [07-use-cases.md](07-use-cases.md).
 | FR-23 | The shop sends MT-03 right after a knick-knack order; no second message for post. | UC-03 | PM suggestion, accepted by owner |
 | FR-24 | Customers cancel whole bookings or orders or single costumes or items: costumes before pickup, pickup orders until collected, post orders until sent. | UC-06 | Owner; PM suggestion, accepted by owner; Owner (confirmed) |
 | FR-25 | Before pickup, customers can swap a booked costume for one free the same day. | UC-06 | PM suggestion, accepted by owner |
-| FR-26 | Guests get a link by email to see and change bookings and orders; account holders use their account. | UC-06 | Owner; PM suggestion, accepted by owner |
-| FR-27 | Customers give a name and phone number; email is optional. | UC-02, UC-03 | Owner (confirmed) |
+| FR-26 | Guests get a link to see and change bookings and orders: by email, and on the confirmation screen after they pay or place a cash order; account holders use their account. | UC-06 | Owner; PM suggestion, accepted by owner |
+| FR-27 | Customers give a name, phone number and email; only a booking the owner enters may have no email (BR-31). | UC-02, UC-03 | Owner (confirmed) |
 | FR-28 | The booking fee is per costume and paid online at booking. | UC-02 | Owner |
 | FR-29 | The website shows the full costume price and deposit for information. | UC-01 | Owner (confirmed) |
 | FR-30 | The owner can change the costume price, booking fee and deposit; changes apply to new bookings only. | UC-08 | Owner (confirmed) |

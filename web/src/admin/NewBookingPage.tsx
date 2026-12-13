@@ -65,7 +65,7 @@ export function NewBookingPage() {
           <p className="n-meta">{names.join(', ')}</p>
           <div className="n-row-h" style={{ justifyContent: 'center' }}>
             {created.status === 'BOOKED' ? <span className="n-pill n-pill--success">Позначено як оплачене</span> : <span className="n-pill n-pill--warning">Очікує оплати · 20 хв</span>}
-            <span className="n-pill n-pill--neutral">{contact.email.trim() ? 'MT-01 надіслано на email' : 'Без email — повідомлення не надіслано'}</span>
+            <span className="n-pill n-pill--neutral">{contact.email.trim() ? 'MT-01 надіслано на email' : 'Без email — надішліть клієнтові посилання'}</span>
           </div>
         </section>
         <ClientLink kind="bookings" id={created.id} link={created.link} />

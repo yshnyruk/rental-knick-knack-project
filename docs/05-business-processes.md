@@ -82,7 +82,7 @@
 - **Trigger:** A customer wants to cancel or change something.
 - **Actors:** Customer ([A-02](03-actors-and-users.md)), Payment service ([A-05](03-actors-and-users.md))
 - **To-be steps:**
-  1. Guests open the link from their email; customers with an account use their account.
+  1. Guests open their link: the one on the confirmation screen after paying, kept on that device under «Мої», or the one in their email; customers with an account use their account.
   2. Costumes, before pickup: the customer cancels the whole booking or single costumes, or swaps a costume for one free on the same day. Canceling a costume before the booked day starts (midnight) refunds its booking fee; later, it doesn't.
   3. Knick-knacks:
      - Whole orders or single items: pickup orders until collected, post orders until sent.
