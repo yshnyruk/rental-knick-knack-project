@@ -6,9 +6,10 @@ import { useMe, type Costume, type Item } from '../api/hooks';
 import { Icon } from '../components/Icon';
 import { Empty, ErrorState, Field, Loading, Photo, TextInput, TopBar, useAction, useToast } from '../components/ui';
 import { dateTime, dayMonth, money, kyivIso } from '../lib/format';
+import { deviceLinks, isClosed, type DeviceLink } from '../lib/deviceLinks';
 import { basket, contact } from '../lib/store';
-import { BOOKING_STATUS } from './BookingPages';
-import { ORDER_STATUS } from './OrderPages';
+import { BOOKING_STATUS, useBooking } from './BookingPages';
+import { ORDER_STATUS, useOrder } from './OrderPages';
 import { ContactSheet } from './ContactSheet';
 import type { Activity } from '../../../shared/wire.js';
 
@@ -81,10 +82,64 @@ export function SearchPage() {
   );
 }
 
+/** One link kept on this device, with its live status; it removes itself once the link stops opening or the record is closed. */
+function DeviceLinkRow({ link }: { link: DeviceLink }) {
+  const booking = useBooking(link.token, { enabled: link.kind === 'b', fresh: true });
+  const order = useOrder(link.token, { enabled: link.kind === 'o', fresh: true });
+  const q = link.kind === 'b' ? booking : order;
+  const gone = q.error instanceof ApiError && q.error.status === 404;
+  const closed = !!q.data && isClosed(link.kind, q.data.status);
+  useEffect(() => {
+    if (gone || closed) deviceLinks.forget(link.token);
+  }, [gone, closed, link.token]);
+  if (!q.data || closed) return null;
+  const forget = <button className="n-btn n-btn--ghost n-btn--sm" onClick={() => deviceLinks.forget(link.token)}>Забути</button>;
+  if (link.kind === 'b' && booking.data) {
+    const b = booking.data;
+    const [t, tone] = BOOKING_STATUS[b.status];
+    return (
+      <div className="n-listrow" style={{ flexWrap: 'wrap' }}>
+        <Link to={`/b/${link.token}`} className="n-listrow__main" style={{ textDecoration: 'none', color: 'inherit' }}>
+          <p className="n-listrow__title">{dayMonth(b.date)}</p><span className="n-meta">{b.lines.filter((l) => l.status === 'BOOKED').map((l) => l.costume.name).join(', ')}</span>
+        </Link>
+        <span className={`n-pill n-pill--${tone}`}>{t}</span>
+        {forget}
+      </div>
+    );
+  }
+  if (link.kind === 'o' && order.data) {
+    const o = order.data;
+    const [t, tone] = ORDER_STATUS[o.status];
+    return (
+      <div className="n-listrow" style={{ flexWrap: 'wrap' }}>
+        <Link to={`/o/${link.token}`} className="n-listrow__main" style={{ textDecoration: 'none', color: 'inherit' }}>
+          <p className="n-listrow__title">№{o.number} · {money(o.total)}</p><span className="n-meta">{o.lines.map((l) => l.name).join(', ')}</span>
+        </Link>
+        <span className={`n-pill n-pill--${tone}`}>{t}</span>
+        {forget}
+      </div>
+    );
+  }
+  return null;
+}
+
+/** «На цьому пристрої»: guest links remembered after paying here (REKK-21). */
+function DeviceLinks() {
+  const links = deviceLinks.use();
+  if (links.length === 0) return null;
+  return (
+    <section className="pad sec" data-testid="device-links">
+      <p className="n-label" style={{ margin: '0 0 10px' }}>На цьому пристрої</p>
+      <div className="n-list">{links.map((l) => <DeviceLinkRow key={l.token} link={l} />)}</div>
+    </section>
+  );
+}
+
 /** C-19 "Мої": account holders see everything; guests are pointed to their message link (FR-26). */
 export function MinePage() {
   const me = useMe();
   const [tab, setTab] = useState<'b' | 'o'>('b');
+  const [contactOpen, setContactOpen] = useState(false);
   const act = useQuery({ queryKey: ['activity'], queryFn: () => api.get<Activity>('/me/activity'), enabled: me.data?.role === 'CUSTOMER' });
   if (me.isLoading) return <Loading />;
   if (me.data?.role !== 'CUSTOMER') {
@@ -95,9 +150,14 @@ export function MinePage() {
           <span className="n-label">Гість</span>
           <h1 className="h-hero" style={{ marginTop: 8 }}>Мої</h1>
         </section>
+        <DeviceLinks />
         <section className="pad sec">
-          <Empty icon="chat" title="Ваше посилання — у листі" body="Ви оформлювали як гість. Відкрийте посилання з листа, який ми надіслали на ваш email, або увійдіть з цією поштою, щоб переглянути чи змінити бронювання та замовлення." action={<Link className="n-btn n-btn--primary n-btn--sm" to="/profile?next=/mine">Увійти</Link>} />
+          <Empty icon="chat" title="Ваші бронювання — за посиланням" body="Ви оформлювали як гість. Відкрийте посилання на бронювання чи замовлення, яке у вас є, або увійдіть з email, щоб переглянути чи змінити їх. Не знайшли посилання — напишіть нам." action={<div className="row" style={{ justifyContent: 'center' }}>
+            <Link className="n-btn n-btn--primary n-btn--sm" to="/profile?next=/mine">Увійти</Link>
+            <button className="n-btn n-btn--secondary n-btn--sm" onClick={() => setContactOpen(true)}>Напишіть нам</button>
+          </div>} />
         </section>
+        <ContactSheet open={contactOpen} onClose={() => setContactOpen(false)} />
       </main>
     );
   }
@@ -300,6 +360,7 @@ export function ProfilePage() {
         <button className="n-btn n-btn--destructive" onClick={async () => { await api.post('/auth/logout');
           // the device may be shared: forget the details kept to prefill checkout, and what was loaded
           contact.set({ name: '', phone: '', email: '' });
+          deviceLinks.clear();
           qc.clear();
           nav('/'); }}>Вийти</button>
       </section>

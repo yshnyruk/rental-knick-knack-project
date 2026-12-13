@@ -1,0 +1,76 @@
+/**
+ * The rules for the guest links kept on a device (REKK-21): which stored entries are read, how many are kept,
+ * and which records no longer need their link.
+ */
+import { describe, expect, it } from 'vitest';
+import { addLink, isClosed, MAX_DEVICE_LINKS, parseLinks, type DeviceLink } from '../src/lib/deviceLinks';
+
+// 24 random bytes in base64url, as the server makes them
+const token = (n: number) => `Tk${String(n).padStart(2, '0')}`.padEnd(32, 'q');
+const link = (n: number, kind: 'b' | 'o' = 'b'): DeviceLink => ({ kind, token: token(n), savedAt: 1_700_000_000_000 + n });
+
+describe('parseLinks', () => {
+  it('reads what the app wrote, newest first', () => {
+    const raw = JSON.stringify([link(1), link(2, 'o')]);
+    expect(parseLinks(raw)).toEqual([link(2, 'o'), link(1)]);
+  });
+
+  it('keeps only secrets of 32 URL-safe characters', () => {
+    const bad = ['', 'short', 'x'.repeat(31), 'x'.repeat(33), `${'x'.repeat(31)}/`, `${'x'.repeat(31)}.`, `../${'x'.repeat(29)}`, `${'x'.repeat(31)} `];
+    const raw = JSON.stringify([...bad.map((t) => ({ kind: 'b', token: t, savedAt: 1 })), link(7)]);
+    expect(parseLinks(raw)).toEqual([link(7)]);
+  });
+
+  it('refuses unknown kinds, missing times and entries that are not objects', () => {
+    const raw = JSON.stringify([{ kind: 'x', token: token(1), savedAt: 1 }, { kind: 'b', token: token(2) }, { kind: 'b', token: token(3), savedAt: 'now' }, null, 5, 'b', link(4)]);
+    expect(parseLinks(raw)).toEqual([link(4)]);
+  });
+
+  it('survives anything else in storage', () => {
+    for (const raw of [null, '', '{', 'null', '{"kind":"b"}', '"text"', '42']) expect(parseLinks(raw), String(raw)).toEqual([]);
+  });
+
+  it('lists one entry per secret and never more than the limit', () => {
+    const many = Array.from({ length: MAX_DEVICE_LINKS + 5 }, (_, i) => link(i));
+    const read = parseLinks(JSON.stringify([...many, link(3)]));
+    expect(read).toHaveLength(MAX_DEVICE_LINKS);
+    expect(new Set(read.map((l) => l.token)).size).toBe(MAX_DEVICE_LINKS);
+  });
+});
+
+describe('addLink', () => {
+  it('puts the newest first and drops the oldest past 20', () => {
+    let list: DeviceLink[] = [];
+    for (let i = 0; i < MAX_DEVICE_LINKS + 1; i++) list = addLink(list, link(i));
+    expect(list).toHaveLength(20);
+    expect(list[0].token).toBe(token(20));
+    expect(list.map((l) => l.token)).not.toContain(token(0));
+    expect(list.map((l) => l.token)).toContain(token(1));
+  });
+
+  it('saving a link again moves it up instead of listing it twice', () => {
+    const list = addLink(addLink(addLink([], link(1)), link(2)), { ...link(1), savedAt: 2_000_000_000_000 });
+    expect(list.map((l) => l.token)).toEqual([token(1), token(2)]);
+  });
+
+  it('does not save a secret of the wrong shape', () => {
+    expect(addLink([], { kind: 'b', token: 'short', savedAt: 1 })).toEqual([]);
+  });
+});
+
+describe('isClosed', () => {
+  it('closes finished, canceled and no-show bookings only', () => {
+    for (const s of ['FINISHED', 'CANCELED', 'NO_SHOW']) expect(isClosed('b', s), s).toBe(true);
+    for (const s of ['AWAITING_PAYMENT', 'BOOKED', 'PICKED_UP']) expect(isClosed('b', s), s).toBe(false);
+  });
+
+  it('closes canceled, returned and fully received orders only', () => {
+    for (const s of ['CANCELED', 'RETURNED', 'RECEIVED']) expect(isClosed('o', s), s).toBe(true);
+    for (const s of ['AWAITING_PAYMENT', 'PLACED', 'COLLECTED', 'SENT']) expect(isClosed('o', s), s).toBe(false);
+  });
+
+  it('does not read a booking status as an order status', () => {
+    expect(isClosed('o', 'FINISHED')).toBe(false);
+    expect(isClosed('b', 'RECEIVED')).toBe(false);
+  });
+});

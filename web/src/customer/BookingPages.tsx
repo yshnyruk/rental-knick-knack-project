@@ -4,9 +4,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import type { Costume } from '../api/hooks';
 import { Icon } from '../components/Icon';
-import { Countdown, ErrorState, Loading, Photo, Sheet, TextInput, TopBar, useAction } from '../components/ui';
+import { YourLink } from '../components/PageLink';
+import { Countdown, Loading, Photo, Sheet, TextInput, TopBar, useAction } from '../components/ui';
 import { addDays, ages, dayMonth, dayMonthWeekday, heights, money } from '../lib/format';
-import { ContactSheet } from './ContactSheet';
+import { ContactSheet, GuestError } from './ContactSheet';
 import type { BookingView } from '../../../shared/wire.js';
 
 export type { BookingView };
@@ -20,8 +21,9 @@ export const BOOKING_STATUS: Record<BookingView['status'], [string, string]> = {
   NO_SHOW: ['Неявка', 'danger'],
 };
 
-export const useBooking = (token?: string) =>
-  useQuery({ queryKey: ['booking', token], queryFn: () => api.get<BookingView>(`/bookings/${token}`) });
+/** `fresh`: ask again on every mount, whatever was cached (the list of kept links must see a replaced link at once). */
+export const useBooking = (token?: string, opts: { enabled?: boolean; fresh?: boolean } = {}) =>
+  useQuery({ queryKey: ['booking', token], queryFn: () => api.get<BookingView>(`/bookings/${token}`), enabled: opts.enabled ?? true, refetchOnMount: opts.fresh ? 'always' : true });
 
 // ---------- C-06·1 planned times ----------
 
@@ -43,7 +45,7 @@ export function TimePage() {
   const [init, setInit] = useState(false);
 
   if (q.isLoading) return <Loading />;
-  if (q.error) return <ErrorState error={q.error} />;
+  if (q.error) return <GuestError error={q.error} />;
   const b = q.data!;
   if (!init) {
     setInit(true);
@@ -118,7 +120,7 @@ export function BookingConfirmedPage() {
   const q = useBooking(token);
   const [contactOpen, setContactOpen] = useState(false);
   if (q.isLoading) return <Loading />;
-  if (q.error) return <ErrorState error={q.error} />;
+  if (q.error) return <GuestError error={q.error} />;
   const b = q.data!;
   const lines = b.lines.filter((l) => l.status === 'BOOKED');
   const n = lines.length;
@@ -148,6 +150,7 @@ export function BookingConfirmedPage() {
         <div className="info"><Icon name="pin" /><span>{b.pickupAddress}<br /><span className="n-meta">Примірка — під час отримання</span></span></div>
         {b.sentTo && <div className="info"><Icon name="chat" /><span>Підтвердження надіслано на {b.sentTo}</span></div>}
       </section>
+      <YourLink kind="b" token={token!} emailed={!!b.sentTo} />
       <section className="pad sec stack">
         <Link className="n-btn n-btn--primary n-btn--block" to={`/b/${token}`}>Деталі бронювання</Link>
         <Link className="n-btn n-btn--secondary n-btn--block" to="/">До костюмів</Link>
@@ -171,7 +174,7 @@ export function BookingPage() {
   const [contactOpen, setContactOpen] = useState(false);
 
   if (q.isLoading) return <Loading />;
-  if (q.error) return <ErrorState error={q.error} retry={() => q.refetch()} />;
+  if (q.error) return <GuestError error={q.error} retry={() => q.refetch()} />;
   const b = q.data!;
   const lines = b.lines.filter((l) => l.status === 'BOOKED');
   const shownLines = b.status === 'CANCELED' || b.status === 'NO_SHOW' ? b.lines : lines;

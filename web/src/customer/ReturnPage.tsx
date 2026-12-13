@@ -4,7 +4,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../api/client';
 import { useShop } from '../api/hooks';
 import { Icon } from '../components/Icon';
-import { Check, ErrorState, Field, Loading, Radio, Stepper, TextInput, TopBar, useToast } from '../components/ui';
+import { Check, Field, Loading, Radio, Stepper, TextInput, TopBar, useToast } from '../components/ui';
+import { GuestError } from './ContactSheet';
 import { POST_NAMES, dayMonth, kyivIso, money } from '../lib/format';
 import type { OrderView } from './OrderPages';
 
@@ -27,7 +28,7 @@ export function ReturnPage() {
   const [sp] = useSearchParams();
   const q = useQuery({ queryKey: ['return', token], queryFn: () => api.get<ReturnInfo>(`/orders/${token}/return`) });
   if (q.isLoading) return <Loading />;
-  if (q.error) return <ErrorState error={q.error} />;
+  if (q.error) return <GuestError error={q.error} />;
   const { eligibility, order } = q.data!;
   const latest = order.returns[0];
   const showForm = eligibility.ok && (sp.get('new') === '1' || !latest || latest.status === 'REJECTED' && sp.get('new') === '1');
