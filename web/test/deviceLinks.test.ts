@@ -32,9 +32,11 @@ describe('parseLinks', () => {
 
   it('lists one entry per secret and never more than the limit', () => {
     const many = Array.from({ length: MAX_DEVICE_LINKS + 5 }, (_, i) => link(i));
-    const read = parseLinks(JSON.stringify([...many, link(3)]));
+    const read = parseLinks(JSON.stringify(many));
     expect(read).toHaveLength(MAX_DEVICE_LINKS);
-    expect(new Set(read.map((l) => l.token)).size).toBe(MAX_DEVICE_LINKS);
+    expect(read[0].token).toBe(token(MAX_DEVICE_LINKS + 4));
+    // the same secret stored twice is listed once
+    expect(parseLinks(JSON.stringify([link(1), { ...link(1), savedAt: link(1).savedAt + 5 }]))).toHaveLength(1);
   });
 });
 
