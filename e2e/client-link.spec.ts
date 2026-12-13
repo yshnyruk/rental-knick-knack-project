@@ -5,6 +5,9 @@
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { COOKIE, signIn } from './walk.mjs';
 
+// Sign-in codes are rate-limited per address, so the owner signs in once for the whole file.
+let ownerSession: Promise<string> | undefined;
+const ownerCookie = () => (ownerSession ??= signIn('owner@example.com', 'owner'));
 const asOwner = (owner: string) => ({ cookie: `${COOKIE}=${owner}` });
 
 /** An owner-entered booking without an email: the case where the client would otherwise get no link at all. */
@@ -71,32 +74,39 @@ async function run(browser: Browser, baseURL: string, owner: string, opts: { scr
 }
 
 test('the owner copies a booking link, a signed-out browser opens it, and a new link replaces it', async ({ browser, baseURL, request }) => {
-  const owner = await signIn('owner@example.com', 'owner');
+  const owner = await ownerCookie();
   const b = await ownerBooking(request, owner);
   await run(browser, baseURL!, owner, { screen: `/admin/bookings/${b.id}`, prefix: '/b/', link: b.link, shows: b.shows });
 });
 
 test('the owner copies an order link, a signed-out browser opens it, and a new link replaces it', async ({ browser, baseURL, request }) => {
-  const owner = await signIn('owner@example.com', 'owner');
+  const owner = await ownerCookie();
   const o = await cashOrder(request, owner);
-  await run(browser, baseURL!, owner, { screen: `/admin/orders/${o.id}`, prefix: '/o/', link: o.link, shows: o.shows });
+  try {
+    await run(browser, baseURL!, owner, { screen: `/admin/orders/${o.id}`, prefix: '/o/', link: o.link, shows: o.shows });
+  } finally {
+    // the database is shared by the whole run: give the item's stock back so the test can run again
+    const current = ((await (await request.get(`/api/admin/orders/${o.id}`, { headers: asOwner(owner) })).json()) as { link: string }).link;
+    await request.post(`/api/orders/${new URL(current).pathname.slice('/o/'.length)}/cancel`, { data: { lines: 'ALL' } });
+  }
 });
 
 test('paying a booking started before a link replacement shows a paid screen and no link', async ({ page, request }) => {
-  const owner = await signIn('owner@example.com', 'owner');
+  const owner = await ownerCookie();
   const costume = (await (await request.get('/api/costumes')).json()).costumes[2];
-  let held: { token: string; paymentId: string; date: string } | undefined;
+  // an owner-entered booking still waiting for its fee: the case the feature is for
+  let held: { id: string; link: string } | undefined;
   for (let ahead = 20; ahead < 70 && !held; ahead++) {
     const date = new Date(Date.now() + ahead * 864e5).toISOString().slice(0, 10);
-    const r = await request.post('/api/bookings', { data: { date, costumeIds: [costume.id], customer: { name: 'Оплата Клієнт', phone: `067${String(Date.now()).slice(-7)}`, email: 'pay-cutoff@example.com' } } });
-    if (r.ok()) held = { ...(await r.json()), date };
+    const r = await request.post('/api/admin/bookings', { data: { date, costumeIds: [costume.id], customer: { name: 'Оплата Клієнт', phone: `067${String(Date.now()).slice(-7)}`, email: null }, markPaid: false }, headers: asOwner(owner) });
+    if (r.ok()) held = await r.json();
   }
-  const rows = (await (await request.get(`/api/admin/bookings?date=${held!.date}`, { headers: asOwner(owner) })).json()) as { id: string; name: string }[];
-  const id = rows.find((b) => b.name === 'Оплата Клієнт')!.id;
-  const replaced = await request.post(`/api/admin/bookings/${id}/new-link`, { data: {}, headers: asOwner(owner) });
+  const oldToken = new URL(held!.link).pathname.slice('/b/'.length);
+  const { pendingPaymentId } = await (await request.get(`/api/bookings/${oldToken}`)).json();
+  const replaced = await request.post(`/api/admin/bookings/${held!.id}/new-link`, { data: {}, headers: asOwner(owner) });
   expect(replaced.ok()).toBe(true);
 
-  await page.goto(`/pay/${held!.paymentId}`);
+  await page.goto(`/pay/${pendingPaymentId}`);
   await page.getByRole('button', { name: /^Сплатити/ }).click();
   await expect(page).toHaveURL(/\/dev\/bank\//);
   await page.getByRole('button', { name: 'Оплатити', exact: true }).click();
