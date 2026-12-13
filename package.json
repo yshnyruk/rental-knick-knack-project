@@ -17,10 +17,10 @@
     "test": "npm test -w server",
     "e2e": "playwright test",
     "typecheck": "npm run typecheck -w server && npm run typecheck -w web",
-    "e2e:serve": "node e2e/serve.mjs"
+    "e2e:serve": "node e2e/serve.mjs",
+    "e2e:walk": "node e2e/walk-pages.mjs"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2",
-    "puppeteer-core": "^24.0.0"
+    "@playwright/test": "^1.65.2"
   }
 }

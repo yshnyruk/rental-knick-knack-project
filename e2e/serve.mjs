@@ -1,7 +1,7 @@
 /**
  * The app for browser checks: the API and the built web app, on their own database (nazva_e2e) and
  * uploads folder. It is migrated and re-seeded (wiped) every time it starts.
- * Used by `npm run e2e` (playwright.config.ts) and by hand: `npm run e2e:serve`, then `node e2e/dia.mjs walk`.
+ * Used by `npm run e2e` (playwright.config.ts) and by hand: `npm run e2e:serve`, then `npm run e2e:walk`.
  * Ctrl-C stops both servers.
  *
  * The servers stay in this script's process group and run as plain `node` processes (no npx in between):

@@ -1,6 +1,6 @@
 /**
  * Every page of the app, reached directly (as when someone refreshes or follows a link), for the three
- * kinds of visitor. Shared by the Playwright smoke test and by `node e2e/dia.mjs walk`.
+ * kinds of visitor. Shared by the Playwright smoke test and by `npm run e2e:walk` (e2e/walk-pages.mjs).
  */
 const WEB = process.env.WEB ?? 'http://localhost:5173';
 export const COOKIE = 'nazva_session';

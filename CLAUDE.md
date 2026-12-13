@@ -39,14 +39,14 @@ npm test                     # unit
 npm run test:plata -w server # payment contract against real monobank: needs MONO_TEST_TOKEN (a TEST token), you pay one invoice by hand. The same contract runs against the fake bank in `npm test`
 npm run test:int -w server   # integration; creates and migrates DB nazva_test itself (needs db:up)
 npm run typecheck            # server + web
-npm run e2e                  # browser tests (e2e/): checkout, and every page opened directly; own DB nazva_e2e; runs headless on Dia locally (no download), Chromium in CI; stop `npm run dev` first
-npm run e2e:serve            # that same app, for looking at by hand; then `node e2e/dia.mjs walk` opens every page in Dia (see its header)
+npm run e2e                  # browser tests (e2e/): checkout, and every page opened directly; own DB nazva_e2e; Playwright's headless Chromium (chromium-headless-shell); stop `npm run dev` first
+npm run e2e:serve            # that same app, for looking at by hand; then `npm run e2e:walk` opens every page in Playwright's headless Chromium (see e2e/walk-pages.mjs)
 ```
 
 - Env files (`server/.env`, `deploy/.env*`) hold secrets: list keys with `cut -d= -f1 server/.env` and leave values unprinted. `.env.example` is safe to read. Docker Desktop must be running for `db:up`.
 - Run `npm ci` before anything: without `node_modules`, `npx prisma` downloads another major version.
 - The API runs on **3100**, because port 3000 is taken by VS Code Live Preview on this machine.
-- Browser checks run in the background: `e2e/dia.mjs` drives a headless Dia (no window, no setup). Attach to the user's own Dia only when they ask (`DIA_ATTACH=1`). Open files for the user with `open -g`, which keeps their desktop as it is. Use Dia's engine (Chromium is not downloaded).
+- Browser checks use Playwright's own headless Chromium (`chromium-headless-shell`; if missing, `npx playwright install chromium-headless-shell`). Never start Dia or any other /Applications app as a browser or test target, headless included: no `executablePath` to it, no `puppeteer.launch`, no attach mode. Never open pages or HTML files with `open` or `open -g`.
 - Prisma is pinned to **6.x** (classic client, no driver adapters); TypeScript to 5.9. Web and root must share one Vite major version, or the plugin types clash.
 - npm 11 blocks install scripts; Prisma engines download on `prisma generate` anyway.
 - Production: one VPS, Docker Compose, deploy on push to `main` (deploy/README.md). Exactly one API instance (in-process jobs, local uploads). The API creates the Settings row on start (`ensureSettings`); the seed refuses `NODE_ENV=production`. `config.ts` refuses to start in production with `DEV_SHOW_OTP=true`, a zero card key, or a non-https `PUBLIC_URL`.
