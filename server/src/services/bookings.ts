@@ -239,6 +239,18 @@ export async function cancelBookingLines(bookingId: string, lineIds: string[] | 
   });
 }
 
+/**
+ * The owner gives the client a new guest link; the old one, emailed copy included, answers not found.
+ * linkReplacedAt keeps payments started before this from handing the new link to whoever holds their id (checkoutInfo).
+ */
+export async function replaceBookingLink(bookingId: string) {
+  return changeBooking(bookingId, async (b, tx) => {
+    const { accessToken } = await tx.booking.update({ where: { id: b.id }, data: { accessToken: randomToken(), linkReplacedAt: new Date() } });
+    await log(tx, 'BOOKING', b.id, 'Посилання для клієнта замінено', 'OWNER');
+    return bookingLink(accessToken);
+  });
+}
+
 /** Swap one costume for another free the same day (BR-6, BR-32; FR-25). */
 export async function swapCostume(bookingId: string, lineId: string, newCostumeId: string, actor: Actor) {
   return changeBooking(bookingId, async (b, tx) => {

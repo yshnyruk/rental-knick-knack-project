@@ -377,3 +377,12 @@ export async function cancelUncollectedPickups() {
 }
 
 export { totalWeight };
+
+/** As replaceBookingLink: a new guest link for the order, the old one stops working. */
+export async function replaceOrderLink(orderId: string) {
+  return changeOrder(orderId, async (o, tx) => {
+    const { accessToken } = await tx.order.update({ where: { id: o.id }, data: { accessToken: randomToken(), linkReplacedAt: new Date() } });
+    await log(tx, 'ORDER', o.id, 'Посилання для клієнта замінено', 'OWNER');
+    return orderLink(accessToken);
+  });
+}

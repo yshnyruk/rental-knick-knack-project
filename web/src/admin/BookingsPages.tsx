@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qs } from '../api/client';
 import type { Costume } from '../api/hooks';
 import { Icon } from '../components/Icon';
+import { ClientLink } from './ClientLink';
 import { Calendar } from '../components/Calendar';
 import { Empty, ErrorState, Field, Loading, Radio, Sheet, TopBar, useAction } from '../components/ui';
 import { BOOKING_STATUS, type BookingView } from '../customer/BookingPages';
@@ -228,6 +229,8 @@ export function OwnerBookingPage() {
           <p className="n-meta mt-2">Планує: {b.plannedPickupSlot && `отримання ${b.plannedPickupSlot}`}{b.plannedPickupSlot && b.plannedReturnSlot && ' · '}{b.plannedReturnSlot && `повернення ${b.plannedReturnSlot}`}</p>
         )}
       </section>
+
+      <ClientLink kind="bookings" id={b.id} link={b.link} onReplaced={refresh} />
 
       <section className="pad sec">
         <h2 className="h2" style={{ marginBottom: 12 }}>Костюми</h2>

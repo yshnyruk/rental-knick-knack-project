@@ -1,3 +1,4 @@
+import { ClientLink } from './ClientLink';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -22,7 +23,7 @@ export function NewBookingPage() {
   const [errors, setErrors] = useState<Errors>({});
   const [markPaid, setMarkPaid] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [created, setCreated] = useState<{ id: string; status: string } | null>(null);
+  const [created, setCreated] = useState<{ id: string; status: string; link: string } | null>(null);
 
   const m = month ?? shop.data?.today.slice(0, 7) ?? '';
   const avail = useQuery({
@@ -40,7 +41,7 @@ export function NewBookingPage() {
   const submit = async () => {
     setBusy(true);
     try {
-      const r = await api.post<{ id: string; status: string }>('/admin/bookings', { date, costumeIds: picked, customer: { ...contact, email: contact.email || null }, markPaid });
+      const r = await api.post<{ id: string; status: string; link: string }>('/admin/bookings', { date, costumeIds: picked, customer: { ...contact, email: contact.email || null }, markPaid });
       setCreated(r);
       qc.invalidateQueries({ queryKey: ['admin'] });
     } catch (e) {
@@ -67,6 +68,7 @@ export function NewBookingPage() {
             <span className="n-pill n-pill--neutral">{contact.email.trim() ? 'MT-01 надіслано на email' : 'Без email — повідомлення не надіслано'}</span>
           </div>
         </section>
+        <ClientLink kind="bookings" id={created.id} link={created.link} />
         <section className="pad sec stack">
           <Link className="n-btn n-btn--primary n-btn--owner n-btn--block" to={`/admin/bookings/${created.id}`}>Відкрити бронювання</Link>
           <Link className="n-btn n-btn--secondary n-btn--block" to="/admin">На головну</Link>

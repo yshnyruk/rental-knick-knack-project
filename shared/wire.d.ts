@@ -105,6 +105,8 @@ export interface BookingView<D = string> {
 /** O-05 */
 export interface OwnerBooking<D = string> extends BookingView<D> {
   id: string;
+  /** The guest link to send to the client (full address from PUBLIC_URL). */
+  link: string;
   customer: Contact;
   history: HistoryEntry<D>[];
   refunds: { id: string; amount: number; status: RefundStatus; manual: boolean }[];
@@ -174,6 +176,8 @@ export interface OrderView<D = string> {
 /** O-08 */
 export interface OwnerOrder<D = string> extends OrderView<D> {
   id: string;
+  /** The guest link to send to the client (full address from PUBLIC_URL). */
+  link: string;
   customer: Contact;
   recipientName: string | null;
   recipientPhone: string | null;

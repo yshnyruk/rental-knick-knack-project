@@ -220,6 +220,8 @@ model Booking {
   feePaidBy         FeePaidBy?
   holdExpiresAt     DateTime?
   accessToken       String           @unique
+  /// When the owner last replaced the guest link; payments started before it no longer hand out the new one.
+  linkReplacedAt    DateTime?
   plannedPickupSlot String? // C-06·1, e.g. "15:00–16:00" or custom "≈ 17:30"
   plannedReturnSlot String?
   cancelReason      String?
@@ -318,6 +320,8 @@ model Order {
   sentAt            DateTime?
   receivedAt        DateTime? // collected at pickup, or received per tracking
   accessToken       String             @unique
+  /// As on Booking.
+  linkReplacedAt    DateTime?
   cancelReason      String?
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt

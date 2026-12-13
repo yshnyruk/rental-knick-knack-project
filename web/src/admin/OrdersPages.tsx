@@ -6,6 +6,7 @@ import { Icon } from '../components/Icon';
 import { Empty, ErrorState, Field, Loading, Sheet, TextInput, TopBar, useAction } from '../components/ui';
 import { METHOD_TEXT, ORDER_STATUS } from '../customer/OrderPages';
 import { POST_NAMES, dateTime, dayMonth, formatPhone, kg, kyivIso, money, ownerRefundStatus } from '../lib/format';
+import { ClientLink } from './ClientLink';
 import { History } from './BookingsPages';
 import type { OwnerOrder, OwnerOrderRow as Row } from '../../../shared/wire.js';
 
@@ -108,6 +109,8 @@ export function OwnerOrderPage() {
         </div>
         {left !== null && <div className={`note ${left <= 1 ? 'note--warn' : ''} mt-3`}><Icon name="clock" sm /><span>{left <= 1 ? 'Останній день' : `Залишилось ${left} дн.`} · до {dayMonth(kyivIso(o.pickupDeadline!))}. Якщо не заберуть, замовлення скасується автоматично.</span></div>}
       </section>
+
+      <ClientLink kind="orders" id={o.id} link={o.link} onReplaced={refresh} />
 
       <section className="pad sec">
         <h2 className="h2" style={{ marginBottom: 12 }}>Товари</h2>

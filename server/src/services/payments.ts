@@ -54,8 +54,10 @@ export async function checkoutInfo(paymentId: string, opts: { sync?: boolean } =
   // Paid after the hold ran out: refunded automatically (BR-29), so the page must not show a confirmation.
   const late = p.status === 'PAID' && (await prisma.refund.count({ where: { paymentId: p.id, reason: 'LATE_PAYMENT' } })) > 0;
   // The payment ID needs no sign-in, so it hands out the booking/order link only during the
-  // checkout itself; afterwards the customer has the link by email.
-  const fresh = Date.now() - p.createdAt.getTime() < TOKEN_WINDOW_MS;
+  // checkout itself; afterwards the customer has the link by email. A link the owner replaced after this
+  // payment started is not handed out: whoever holds the payment ID may be the one the owner cut off.
+  const replacedAt = target?.linkReplacedAt;
+  const fresh = Date.now() - p.createdAt.getTime() < TOKEN_WINDOW_MS && !(replacedAt && replacedAt > p.createdAt);
   return {
     id: p.id,
     kind: p.kind,

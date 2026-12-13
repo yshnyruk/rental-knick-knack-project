@@ -49,6 +49,98 @@ describe('guest links', () => {
   });
 });
 
+describe('the owner replaces a client page link', () => {
+  const placeOrder = () => prisma.item.findFirstOrThrow({ where: { name: 'Свічки «Хвоя»' } }).then((item) =>
+    call('POST', '/orders', {
+      lines: [{ itemId: item.id, quantity: 1 }], fulfilment: 'PICKUP', paymentMethod: 'CASH_ON_PICKUP',
+      customer: { name: 'Олена', phone: '0671234567', email: 'olena@example.com' },
+    }));
+
+  it('gives a booking a new link, kills the old one, and writes history', async () => {
+    const [a] = await costumeIds();
+    const { token: old } = await book(day(5), [a]);
+    const cookie = await ownerCookie();
+    const { id } = await prisma.booking.findUniqueOrThrow({ where: { accessToken: old } });
+
+    const before = (await call('GET', `/admin/bookings/${id}`, undefined, cookie)).body;
+    expect(before.link).toBe(`${config.publicUrl}/b/${old}`);
+
+    const r = await call('POST', `/admin/bookings/${id}/new-link`, {}, cookie);
+    expect(r.status).toBe(200);
+    const fresh = r.body.link.slice(`${config.publicUrl}/b/`.length);
+    expect(r.body.link).toMatch(new RegExp(`^${config.publicUrl}/b/[A-Za-z0-9_-]{32}$`));
+    expect(fresh).not.toBe(old);
+
+    expect((await call('GET', `/bookings/${old}`)).status).toBe(404);
+    expect((await call('GET', `/bookings/${fresh}`)).body.number).toBe(before.number);
+    const after = (await call('GET', `/admin/bookings/${id}`, undefined, cookie)).body;
+    expect(after.link).toBe(r.body.link);
+    expect(after.history.map((h: { action: string }) => h.action)).toContain('Посилання для клієнта замінено');
+  });
+
+  it('does the same for an order', async () => {
+    const placed = await placeOrder();
+    const old = placed.body.token as string;
+    const cookie = await ownerCookie();
+    const { id } = await prisma.order.findUniqueOrThrow({ where: { accessToken: old } });
+    expect((await call('GET', `/admin/orders/${id}`, undefined, cookie)).body.link).toBe(`${config.publicUrl}/o/${old}`);
+
+    const r = await call('POST', `/admin/orders/${id}/new-link`, {}, cookie);
+    expect(r.status).toBe(200);
+    const fresh = r.body.link.slice(`${config.publicUrl}/o/`.length);
+    expect((await call('GET', `/orders/${old}`)).status).toBe(404);
+    expect((await call('GET', `/orders/${fresh}`)).status).toBe(200);
+    const history = (await call('GET', `/admin/orders/${id}`, undefined, cookie)).body.history;
+    expect(history.map((h: { action: string }) => h.action)).toContain('Посилання для клієнта замінено');
+  });
+
+  it('is not handed out again by a booking payment started before the replacement', async () => {
+    const [a] = await costumeIds();
+    const b = await book(day(5), [a]);
+    const cookie = await ownerCookie();
+    const { id } = await prisma.booking.findUniqueOrThrow({ where: { accessToken: b.token } });
+    const fresh = (await call('POST', `/admin/bookings/${id}/new-link`, {}, cookie)).body.link as string;
+
+    // whoever held the old link pays, or opens the payment page: it gives no way to the new link
+    expect((await pay(b.paymentId)).status).toBe(200);
+    const info = (await call('GET', `/payments/${b.paymentId}`)).body;
+    expect(info.status).toBe('PAID');
+    expect(info.bookingToken).toBeNull();
+    expect(JSON.stringify(info)).not.toContain(fresh.split('/').pop()!);
+  });
+
+  it('is not handed out again by an order payment started before the replacement', async () => {
+    const item = (await prisma.item.findFirstOrThrow({ where: { name: 'Свічки «Хвоя»' } })).id;
+    const o = await call('POST', '/orders', { lines: [{ itemId: item, quantity: 1 }], fulfilment: 'PICKUP', paymentMethod: 'ONLINE', customer: { name: 'Олена', phone: '0671234567', email: 'olena@example.com' } });
+    const cookie = await ownerCookie();
+    const { id } = await prisma.order.findUniqueOrThrow({ where: { accessToken: o.body.token } });
+    const fresh = (await call('POST', `/admin/orders/${id}/new-link`, {}, cookie)).body.link as string;
+
+    expect((await pay(o.body.paymentId)).status).toBe(200);
+    const info = (await call('GET', `/payments/${o.body.paymentId}`)).body;
+    expect(info.status).toBe('PAID');
+    expect(info.orderToken).toBeNull();
+    expect(JSON.stringify(info)).not.toContain(fresh.split('/').pop()!);
+  });
+
+  it('is for the owner only, and a refused try leaves the link as it was', async () => {
+    const [a] = await costumeIds();
+    const { token } = await book(day(5), [a]);
+    const { id } = await prisma.booking.findUniqueOrThrow({ where: { accessToken: token } });
+    const placed = await placeOrder();
+    const orderId = (await prisma.order.findUniqueOrThrow({ where: { accessToken: placed.body.token } })).id;
+    const customer = await customerCookie('olena@example.com');
+
+    for (const url of [`/admin/bookings/${id}/new-link`, `/admin/orders/${orderId}/new-link`]) {
+      expect((await call('POST', url, {})).status).toBe(401);
+      expect((await call('POST', url, {}, customer)).status).toBeGreaterThanOrEqual(401);
+      expect((await call('GET', url.replace('/new-link', ''), undefined, customer)).status).toBeGreaterThanOrEqual(401);
+    }
+    expect((await call('GET', `/bookings/${token}`)).status).toBe(200);
+    expect((await call('GET', `/orders/${placed.body.token}`)).status).toBe(200);
+  });
+});
+
 describe('checkout without sign-in is hard to misuse', () => {
   const customer = { name: 'Олена', phone: '0671234567', email: 'o@example.com' };
   const cashOrder = async (over: Partial<typeof customer> = {}, from?: string) => {
