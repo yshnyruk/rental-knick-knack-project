@@ -1,9 +1,9 @@
 /**
- * The rules for the guest links kept on a device (REKK-21): which stored entries are read, how many are kept,
+ * The rules for the guest links kept on a device (decisions.md, «Every payer leaves with their link»): which stored entries are read, how many are kept,
  * and which records no longer need their link.
  */
-import { describe, expect, it } from 'vitest';
-import { addLink, isClosed, MAX_DEVICE_LINKS, parseLinks, type DeviceLink } from '../src/lib/deviceLinks';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { addLink, deviceLinks, isClosed, LINKS_KEY, MAX_DEVICE_LINKS, parseLinks, type DeviceLink } from '../src/lib/deviceLinks';
 
 // 24 random bytes in base64url, as the server makes them
 const token = (n: number) => `Tk${String(n).padStart(2, '0')}`.padEnd(32, 'q');
@@ -72,5 +72,38 @@ describe('isClosed', () => {
   it('does not read a booking status as an order status', () => {
     expect(isClosed('o', 'FINISHED')).toBe(false);
     expect(isClosed('b', 'RECEIVED')).toBe(false);
+  });
+});
+
+describe('the stored list across tabs', () => {
+  // two tabs of one site share one storage: this stands in for it, and a write from "the other tab" goes straight to it
+  const storage = new Map<string, string>();
+  beforeEach(() => {
+    storage.clear();
+    Object.assign(globalThis, { localStorage: { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => void storage.set(k, v), removeItem: (k: string) => void storage.delete(k) } });
+    deviceLinks.clear();
+  });
+  afterEach(() => void delete (globalThis as { localStorage?: unknown }).localStorage);
+  const kept = () => parseLinks(storage.get(LINKS_KEY) ?? null).map((l) => l.token);
+
+  it('saving a link keeps one another tab saved meanwhile', () => {
+    deviceLinks.remember('b', token(1));
+    storage.set(LINKS_KEY, JSON.stringify([link(2), link(1)])); // the other tab paid for a second booking
+    deviceLinks.remember('o', token(3));
+    expect(kept().sort()).toEqual([token(1), token(2), token(3)].sort());
+  });
+
+  it('forgetting a link keeps one another tab saved meanwhile', () => {
+    deviceLinks.remember('b', token(1));
+    storage.set(LINKS_KEY, JSON.stringify([link(2), link(1)]));
+    deviceLinks.forget(token(1));
+    expect(kept()).toEqual([token(2)]);
+  });
+
+  it('does not bring back what another tab cleared', () => {
+    deviceLinks.remember('b', token(1));
+    storage.delete(LINKS_KEY); // the other tab signed out
+    deviceLinks.remember('b', token(2));
+    expect(kept()).toEqual([token(2)]);
   });
 });

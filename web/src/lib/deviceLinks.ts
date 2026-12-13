@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 /**
  * Links to the guest pages (/b/<secret>, /o/<secret>) kept on the device where they were paid, so a guest
- * can get back to them from «Мої» (REKK-21). Only the kind, the secret and when it was saved: no name, phone or email.
+ * can get back to them from «Мої» (decisions.md, «Every payer leaves with their link»). Only the kind, the secret and when it was saved: no name, phone or email.
  */
 export type DeviceLink = { kind: 'b' | 'o'; token: string; savedAt: number };
 
@@ -48,27 +48,48 @@ export const isClosed = (kind: DeviceLink['kind'], status: string) => (kind === 
 
 // ---- the stored list ----
 
-let value: DeviceLink[] | null = null;
-const subs = new Set<() => void>();
+// Storage is the one copy: every tab of the site shares it, so each read and change starts from what storage holds now
+// (a tab that wrote back its own old copy would erase a link another tab just saved, or bring back what «Вийти» cleared).
+// The parsed list is cached by the raw string, so a snapshot stays the same object until storage changes.
+let rawSeen: string | null | undefined;
+let parsed: DeviceLink[] = [];
 
-const read = () => {
-  if (value) return value;
+const stored = () => {
   try {
-    value = parseLinks(localStorage.getItem(LINKS_KEY));
+    return localStorage.getItem(LINKS_KEY);
   } catch {
-    value = [];
+    return undefined; // storage blocked: the list lives in memory until the page closes
   }
-  return value;
 };
+const read = () => {
+  const raw = stored();
+  if (raw !== undefined && raw !== rawSeen) {
+    rawSeen = raw;
+    parsed = parseLinks(raw);
+  }
+  return parsed;
+};
+const subs = new Set<() => void>();
 const write = (next: DeviceLink[]) => {
-  value = next;
   try {
     if (next.length) localStorage.setItem(LINKS_KEY, JSON.stringify(next));
     else localStorage.removeItem(LINKS_KEY);
   } catch {
-    /* storage full or blocked: the list lives until the page closes */
+    parsed = next; // storage full or blocked
   }
   subs.forEach((s) => s());
+};
+
+const subscribe = (cb: () => void) => {
+  subs.add(cb);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === LINKS_KEY || e.key === null) cb();
+  };
+  window.addEventListener('storage', onStorage);
+  return () => {
+    subs.delete(cb);
+    window.removeEventListener('storage', onStorage);
+  };
 };
 
 export const deviceLinks = {
@@ -77,5 +98,5 @@ export const deviceLinks = {
     if (read().some((l) => l.token === token)) write(read().filter((l) => l.token !== token));
   },
   clear: () => write([]),
-  use: () => useSyncExternalStore((cb) => (subs.add(cb), () => subs.delete(cb)), read),
+  use: () => useSyncExternalStore(subscribe, read),
 };

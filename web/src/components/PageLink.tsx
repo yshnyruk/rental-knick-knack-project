@@ -1,3 +1,4 @@
+import { deviceLinks } from '../lib/deviceLinks';
 import { Icon } from './Icon';
 import { useToast } from './ui';
 
@@ -32,6 +33,7 @@ export function PageLinkActions({ link, testId = 'client-link', children }: { li
 /** C-07, C-15: the payer's own page address, so they can leave with it whether or not we hold an email for them (BR-31). */
 export function YourLink({ kind, token, emailed }: { kind: 'b' | 'o'; token: string; emailed: boolean }) {
   const link = `${window.location.origin}/${kind}/${token}`;
+  const kept = deviceLinks.use().some((l) => l.token === token);
   return (
     <section className="pad sec">
       <div className="card">
@@ -39,6 +41,7 @@ export function YourLink({ kind, token, emailed }: { kind: 'b' | 'o'; token: str
         <PageLinkActions link={link} testId="your-link" />
         <div className="note note--warn mt-3"><Icon name="alert" sm /><span>Не передавайте посилання іншим: хто його має, може змінити або скасувати.</span></div>
         {!emailed && <div className="note mt-3"><Icon name="info" sm /><span>Ми не маємо вашого email — збережіть посилання зараз.</span></div>}
+        {kept && <p className="n-meta" style={{ margin: '12px 0 0' }}>Збережено на цьому пристрої — знайдете в «Мої».</p>}
       </div>
     </section>
   );

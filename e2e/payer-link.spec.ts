@@ -1,5 +1,5 @@
 /**
- * A client who has paid leaves with the address of their own booking or order (REKK-21): shown and copyable on the
+ * A client who has paid leaves with the address of their own booking or order (decisions.md, «Every payer leaves with their link»): shown and copyable on the
  * confirmation, kept on the paying device and listed in «Мої» while it still opens, and honest about a missing email.
  */
 import { expect, test, type Browser, type Page } from '@playwright/test';
@@ -60,6 +60,7 @@ test('a guest pays a booking, copies the link, finds it in «Мої», and the o
   expect(await shown.innerText()).not.toContain(token);
   await expect(page.getByText('хто його має, може змінити або скасувати')).toBeVisible();
   await expect(page.getByText('Підтвердження надіслано на')).toBeVisible();
+  await expect(page.getByText('Збережено на цьому пристрої — знайдете в «Мої».')).toBeVisible();
   await expect(page.getByText('Ми не маємо вашого email')).toHaveCount(0);
   await page.getByRole('button', { name: 'Копіювати' }).click();
   await expect(page.getByText('Скопійовано')).toBeVisible();
@@ -70,6 +71,11 @@ test('a guest pays a booking, copies the link, finds it in «Мої», and the o
   const kept = page.getByTestId('device-links');
   await expect(kept.getByText('На цьому пристрої')).toBeVisible();
   await expect(kept.getByText('Заброньовано')).toBeVisible();
+  // tapping the row opens the booking page itself
+  await kept.locator('a').first().click();
+  await expect(page).toHaveURL(new RegExp(`/b/${token}$`));
+  await expect(page.getByRole('heading', { name: 'Костюми' })).toBeVisible();
+  await page.goto('/mine');
   await expect(page.getByRole('button', { name: 'Напишіть нам' })).toBeVisible();
   await expect(page.getByText('у листі')).toHaveCount(0);
 
@@ -134,6 +140,29 @@ test('an online order shows its link after paying, and a canceled order drops fr
   await page.reload();
   await expect(page.getByTestId('device-links')).toHaveCount(0);
   await context.close();
+});
+
+test('a cash-on-delivery order shows its link once the prepayment is paid', async ({ browser, baseURL, request }) => {
+  const { context, page } = await payer(browser, baseURL!);
+  await setStorage(page, { 'nazva.cart': { lines: { [await firstId(page, 'items')]: 1 } }, 'nazva.contact': contact });
+  await page.goto('/order');
+  await page.getByRole('button', { name: 'Доставка поштою' }).click();
+  await page.getByLabel('Місто').fill('Львів');
+  await page.getByLabel('Відділення або поштомат').fill('Відділення 5');
+  await page.getByRole('button', { name: /Накладений платіж/ }).click();
+  await payAtFakeBank(page);
+  await expect(page).toHaveURL(/\/o\/([^/]+)\/confirmed/);
+  const token = /\/o\/([^/]+)\/confirmed/.exec(page.url())![1];
+  try {
+    await expect(page.getByText('Ваше посилання')).toBeVisible();
+    await page.getByRole('button', { name: 'Копіювати' }).click();
+    expect(await copiedPath(page)).toBe(`/o/${token}`);
+    await page.goto('/mine');
+    await expect(page.getByTestId('device-links').getByText('Оформлено')).toBeVisible();
+  } finally {
+    await request.post(`/api/orders/${token}/cancel`, { data: { lines: 'ALL' } });
+    await context.close();
+  }
 });
 
 test('only well-formed saved links are read, and signing out of an account clears the list', async ({ browser, baseURL }) => {

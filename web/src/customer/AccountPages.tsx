@@ -123,7 +123,7 @@ function DeviceLinkRow({ link }: { link: DeviceLink }) {
   return null;
 }
 
-/** «На цьому пристрої»: guest links remembered after paying here (REKK-21). */
+/** «На цьому пристрої»: guest links remembered after paying here (decisions.md, «Every payer leaves with their link»). */
 function DeviceLinks() {
   const links = deviceLinks.use();
   if (links.length === 0) return null;
@@ -135,7 +135,7 @@ function DeviceLinks() {
   );
 }
 
-/** C-19 "Мої": account holders see everything; guests are pointed to their message link (FR-26). */
+/** C-19 "Мої": account holders see everything; guests see the links kept on this device and are told to use the link they were given or to write to us (FR-26). */
 export function MinePage() {
   const me = useMe();
   const [tab, setTab] = useState<'b' | 'o'>('b');
