@@ -65,14 +65,14 @@ export function PaymentPage() {
     }
   };
 
-  // Paid, but the owner has since replaced the link, so this page has nowhere to send the payer
+  // Paid, but no link comes back: the owner replaced it after this payment started, or the payment is over a day old
   if (p.status === 'PAID' && !p.late && !p.bookingToken && !p.orderToken) {
     return (
       <main className="app">
         <TopBar back="/" title="Оплата" />
         <section className="pad sec stack center">
           <p className="h2">Оплачено</p>
-          <p className="body">Оплату отримано. Нове посилання на {p.bookingDate ? 'бронювання' : 'замовлення'} вам надішле власниця.</p>
+          <p className="body">Оплату отримано. Відкрийте {p.bookingDate ? 'бронювання' : 'замовлення'} за посиланням, яке вам надіслали.</p>
         </section>
       </main>
     );
