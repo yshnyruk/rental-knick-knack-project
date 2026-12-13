@@ -210,7 +210,8 @@ test('an owner-entered booking without an email, paid from its link, says the cl
 test('the owner, finishing a booking without an email, is told to send the client the link', async ({ page, baseURL }) => {
   await page.context().addCookies([{ name: COOKIE, value: await ownerCookie(), url: baseURL! }]);
   await page.goto('/admin/bookings/new');
-  await page.locator('.n-day.is-free').first().click();
+  // the last free day of the month shown, not today: a paid booking for today would show on the owner's Today card for the other tests
+  await page.locator('.n-day.is-free').last().click();
   await page.getByRole('button', { name: /^Далі/ }).click();
   await page.locator('.n-listrow[aria-pressed]').first().click();
   await page.getByRole('button', { name: /^Далі/ }).click();
