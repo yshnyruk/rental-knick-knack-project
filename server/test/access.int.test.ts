@@ -50,7 +50,7 @@ describe('guest links', () => {
 });
 
 describe('the owner replaces a client page link', () => {
-  const placeOrder = () => prisma.item.findFirstOrThrow({ where: { stock: { gt: 0 } } }).then((item) =>
+  const placeOrder = () => prisma.item.findFirstOrThrow({ where: { name: 'Свічки «Хвоя»' } }).then((item) =>
     call('POST', '/orders', {
       lines: [{ itemId: item.id, quantity: 1 }], fulfilment: 'PICKUP', paymentMethod: 'CASH_ON_PICKUP',
       customer: { name: 'Олена', phone: '0671234567', email: 'olena@example.com' },
@@ -110,7 +110,7 @@ describe('the owner replaces a client page link', () => {
   });
 
   it('is not handed out again by an order payment started before the replacement', async () => {
-    const item = (await prisma.item.findFirstOrThrow({ where: { stock: { gt: 0 } } })).id;
+    const item = (await prisma.item.findFirstOrThrow({ where: { name: 'Свічки «Хвоя»' } })).id;
     const o = await call('POST', '/orders', { lines: [{ itemId: item, quantity: 1 }], fulfilment: 'PICKUP', paymentMethod: 'ONLINE', customer: { name: 'Олена', phone: '0671234567', email: 'olena@example.com' } });
     const cookie = await ownerCookie();
     const { id } = await prisma.order.findUniqueOrThrow({ where: { accessToken: o.body.token } });
