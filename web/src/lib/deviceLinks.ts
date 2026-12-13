@@ -41,10 +41,17 @@ export function addLink(list: DeviceLink[], link: DeviceLink): DeviceLink[] {
 }
 
 const CLOSED_BOOKING = ['FINISHED', 'CANCELED', 'NO_SHOW'];
-const CLOSED_ORDER = ['CANCELED', 'RETURNED', 'RECEIVED'];
+const CLOSED_ORDER = ['CANCELED', 'RETURNED'];
+/** Collected or received: done, except that the order's link is what starts or follows a return (BR-27). */
+const DONE_ORDER = ['COLLECTED', 'RECEIVED'];
+const OPEN_RETURN = ['REQUESTED', 'APPROVED', 'ITEMS_RECEIVED'];
 
-/** A finished, canceled or no-show booking, or a canceled, returned or fully received order, has nothing left to do with its link. */
+/** A finished, canceled or no-show booking, or a canceled or returned order, has nothing left to do with its link. */
 export const isClosed = (kind: DeviceLink['kind'], status: string) => (kind === 'b' ? CLOSED_BOOKING : CLOSED_ORDER).includes(status);
+
+/** A collected or received order stays listed while a return can still be asked for or one is open, then drops. */
+export const isOrderDone = (o: { status: string; canReturn: boolean; returns: { status: string }[] }) =>
+  isClosed('o', o.status) || (DONE_ORDER.includes(o.status) && !o.canReturn && !o.returns.some((r) => OPEN_RETURN.includes(r.status)));
 
 // ---- the stored list ----
 

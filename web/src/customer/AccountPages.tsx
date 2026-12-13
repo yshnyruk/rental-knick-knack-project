@@ -6,7 +6,7 @@ import { useMe, type Costume, type Item } from '../api/hooks';
 import { Icon } from '../components/Icon';
 import { Empty, ErrorState, Field, Loading, Photo, TextInput, TopBar, useAction, useToast } from '../components/ui';
 import { dateTime, dayMonth, money, kyivIso } from '../lib/format';
-import { deviceLinks, isClosed, type DeviceLink } from '../lib/deviceLinks';
+import { deviceLinks, isClosed, isOrderDone, type DeviceLink } from '../lib/deviceLinks';
 import { basket, contact } from '../lib/store';
 import { BOOKING_STATUS, useBooking } from './BookingPages';
 import { ORDER_STATUS, useOrder } from './OrderPages';
@@ -88,7 +88,7 @@ function DeviceLinkRow({ link }: { link: DeviceLink }) {
   const order = useOrder(link.token, { enabled: link.kind === 'o', fresh: true });
   const q = link.kind === 'b' ? booking : order;
   const gone = q.error instanceof ApiError && q.error.status === 404;
-  const closed = !!q.data && isClosed(link.kind, q.data.status);
+  const closed = link.kind === 'b' ? !!booking.data && isClosed('b', booking.data.status) : !!order.data && isOrderDone(order.data);
   useEffect(() => {
     if (gone || closed) deviceLinks.forget(link.token);
   }, [gone, closed, link.token]);
