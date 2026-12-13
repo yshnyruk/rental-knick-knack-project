@@ -81,3 +81,26 @@ test('the owner copies an order link, a signed-out browser opens it, and a new l
   const o = await cashOrder(request, owner);
   await run(browser, baseURL!, owner, { screen: `/admin/orders/${o.id}`, prefix: '/o/', link: o.link, shows: o.shows });
 });
+
+test('paying a booking started before a link replacement shows a paid screen and no link', async ({ page, request }) => {
+  const owner = await signIn('owner@example.com', 'owner');
+  const costume = (await (await request.get('/api/costumes')).json()).costumes[2];
+  let held: { token: string; paymentId: string; date: string } | undefined;
+  for (let ahead = 20; ahead < 70 && !held; ahead++) {
+    const date = new Date(Date.now() + ahead * 864e5).toISOString().slice(0, 10);
+    const r = await request.post('/api/bookings', { data: { date, costumeIds: [costume.id], customer: { name: 'Оплата Клієнт', phone: `067${String(Date.now()).slice(-7)}`, email: 'pay-cutoff@example.com' } } });
+    if (r.ok()) held = { ...(await r.json()), date };
+  }
+  const rows = (await (await request.get(`/api/admin/bookings?date=${held!.date}`, { headers: asOwner(owner) })).json()) as { id: string; name: string }[];
+  const id = rows.find((b) => b.name === 'Оплата Клієнт')!.id;
+  const replaced = await request.post(`/api/admin/bookings/${id}/new-link`, { data: {}, headers: asOwner(owner) });
+  expect(replaced.ok()).toBe(true);
+
+  await page.goto(`/pay/${held!.paymentId}`);
+  await page.getByRole('button', { name: /^Сплатити/ }).click();
+  await expect(page).toHaveURL(/\/dev\/bank\//);
+  await page.getByRole('button', { name: 'Оплатити', exact: true }).click();
+  await expect(page.getByText('Оплату отримано')).toBeVisible();
+  await expect(page).toHaveURL(/\/pay\//);
+  expect(page.url()).not.toContain((await replaced.json()).link.split('/').pop());
+});
