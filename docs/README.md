@@ -2,7 +2,7 @@
 > **Status:** Draft
 > **Completeness:** Complete
 
-**Project name:** TBD
+**Project name:** Evvv
 
 ## Summary
 A mobile-first website for a one-person business that rents out children's costumes and sells handmade knick-knacks (e.g., candles).
