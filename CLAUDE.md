@@ -17,7 +17,7 @@ server/                 Fastify API (TypeScript, ESM, Prisma 6)
   src/domain/           pure rules, no I/O (orderMoney.ts: cancellations, COD prepayment, refunds)
   src/services/         business logic: bookings, orders, holds (what payments sees of a booking or order), returns, payments, refunds, messages (MT texts), auth, history
   src/integrations/     ports, mocks and real adapters: payments (plata by mono; the mock is the real adapter on a fake bank, `fakeBank.ts`, page at /dev/bank), messaging (email only: SMTP), storage (local disk). Picked by PAYMENT_PROVIDER / EMAIL_PROVIDER. No post-service integration: the owner ships by hand and the delivery charge is her price table (`domain/deliveryRates.ts`)
-  src/routes/           public.ts (catalog), customer.ts (token links), auth.ts, admin.ts (owner only), dev.ts (mock bank, outbox, parcels; not in prod)
+  src/routes/           public.ts (catalog), customer.ts (token links), auth.ts, admin.ts (owner only), dev.ts (mock bank, outbox; not in prod)
   src/jobs/scheduler.ts in-process, idempotent: hold expiry, refund retries, no-shows, 3-day pickup expiry
   test/*.test.ts        unit; test/*.int.test.ts integration, one file per flow on test/harness.ts (real DB "nazva_test")
 shared/wire.d.ts        types of what the API sends and the web reads; add response fields and statuses here

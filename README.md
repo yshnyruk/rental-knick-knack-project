@@ -28,7 +28,7 @@ npm run dev                          # API on :3100, web on :5173
 
 - Customer site: http://localhost:5173
 - Owner admin: http://localhost:5173/admin (sign in with `OWNER_EMAIL`, default `owner@example.com`; the code is shown on screen in dev)
-- Dev tools: http://localhost:5173/dev shows every message the shop "sent" (including sign-in codes) and lets you move mock parcels along
+- Dev tools: http://localhost:5173/dev shows every message the shop "sent" (including sign-in codes)
 
 In development, sign-in codes are also shown on the sign-in screen (`DEV_SHOW_OTP=true`). On the mock payment page, card `4000 0000 0000 0002` is declined; any other 16 digits succeed.
 
