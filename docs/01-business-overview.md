@@ -6,7 +6,7 @@
 - A one-person business. [Source: Owner]
 - Rents out children's costumes; each costume is a single, unique item. [Source: Owner]
 - Sells homemade knick-knacks, such as candles. [Source: Owner]
-- Business name: TBD.
+- Business name: Evvv.
 
 ## How it works today
 **Costumes** [Source: Owner]
