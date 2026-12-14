@@ -1,5 +1,5 @@
 # Project Documentation: README
-> **Status:** Draft
+> **Status:** Approved
 > **Completeness:** Complete
 
 **Project name:** Evvv

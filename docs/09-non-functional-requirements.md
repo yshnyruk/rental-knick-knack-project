@@ -1,5 +1,5 @@
 # Non-Functional Requirements
-> **Status:** Draft
+> **Status:** Approved
 > **Completeness:** Complete
 > **Source:** Owner
 

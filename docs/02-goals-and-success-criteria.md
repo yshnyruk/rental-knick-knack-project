@@ -1,5 +1,5 @@
 # Goals and Success Criteria
-> **Status:** Draft
+> **Status:** Approved
 > **Completeness:** Complete
 > **Source:** Owner (all items)
 

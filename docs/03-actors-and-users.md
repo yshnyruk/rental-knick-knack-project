@@ -1,5 +1,5 @@
 # Actors and Users
-> **Status:** Draft
+> **Status:** Approved
 > **Completeness:** Complete
 
 ## People

@@ -1,5 +1,5 @@
 # Business Rules
-> **Status:** Draft
+> **Status:** Approved
 > **Completeness:** Partial
 
 Applies to: BP → [05-business-processes.md](05-business-processes.md), E → [10-data-model.md](10-data-model.md).

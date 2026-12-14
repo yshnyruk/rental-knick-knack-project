@@ -1,5 +1,5 @@
 # Business Overview
-> **Status:** Draft
+> **Status:** Approved
 > **Completeness:** Partial
 
 ## About the business

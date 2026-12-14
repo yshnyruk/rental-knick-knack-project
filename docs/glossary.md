@@ -1,5 +1,5 @@
 # Glossary
-> **Status:** Draft
+> **Status:** Approved
 > **Completeness:** Complete
 
 | Term | Definition (owner's meaning) |

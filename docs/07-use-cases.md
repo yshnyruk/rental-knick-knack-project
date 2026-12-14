@@ -1,5 +1,5 @@
 # Use Cases
-> **Status:** Draft
+> **Status:** Approved
 > **Completeness:** Complete
 
 A → [03-actors-and-users.md](03-actors-and-users.md), BR → [06-business-rules.md](06-business-rules.md), FR and MT → [08-functional-requirements.md](08-functional-requirements.md).

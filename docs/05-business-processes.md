@@ -1,5 +1,5 @@
 # Business Processes
-> **Status:** Draft
+> **Status:** Approved
 > **Completeness:** Complete
 
 ### BP-01: Booking costumes

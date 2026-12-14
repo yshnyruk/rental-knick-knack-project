@@ -1,5 +1,5 @@
 # Data Model (conceptual)
-> **Status:** Draft
+> **Status:** Approved
 > **Completeness:** Complete
 > **Source:** Owner
 

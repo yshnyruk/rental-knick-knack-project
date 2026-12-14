@@ -1,5 +1,5 @@
 # Functional Requirements
-> **Status:** Draft
+> **Status:** Approved
 > **Completeness:** Complete, except FR-60 (TBD)
 
 Priority: the owner has not prioritized requirements.
