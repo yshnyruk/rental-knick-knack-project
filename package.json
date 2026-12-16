@@ -21,6 +21,6 @@
     "e2e:walk": "node e2e/walk-pages.mjs"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2"
+    "@playwright/test": "^1.66.0"
   }
 }
